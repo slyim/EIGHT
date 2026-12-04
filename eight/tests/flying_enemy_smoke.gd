@@ -51,6 +51,7 @@ func _fire_shot(run: Run, target: MountedPlayer, target_position: Vector2, from_
 
 
 func _run() -> void:
+	root.size = Vector2i(1280, 720)
 	var run: Run = RUN_SCENE.instantiate() as Run
 	run.spawning_enabled = false
 	run.intro_enabled = false
@@ -189,6 +190,20 @@ func _run() -> void:
 	_check(not early, "Flying enemies must not be picked before 60 seconds.")
 	_check(late_flyers > 0, "Flying enemies must appear after 60 seconds.")
 	_check(late_flyers < 60, "Flying enemies must stay a modest share of spawns, got %d / 200." % late_flyers)
+
+	# Penance staggers visible shooters and leaves queued attacks intact.
+	_reset_player(run)
+	await _wait_ticks(3)
+	var near: FlyingEnemy = run.spawn_enemy(Run.FLYER, Vector2(145.0, 0.0)) as FlyingEnemy
+	var next: FlyingEnemy = run.spawn_enemy(Run.CASTER, Vector2(-145.0, 0.0)) as FlyingEnemy
+	var far: FlyingEnemy = run.spawn_enemy(Run.FLYER, Vector2(1800.0, 0.0)) as FlyingEnemy
+	for ranged: FlyingEnemy in [near, next, far]:
+		ranged.fire_left = 0.0
+		ranged.speed = 0.0
+	await _wait_ticks(2)
+	_check(near.windup_left > 0.0 and next.windup_left == 0.0 and far.windup_left == 0.0, "On Penance the first on-screen shooter must start alone.")
+	await _wait_ticks(ceili(Run.PENANCE_RANGED_SPACING * 60.0) + 1)
+	_check(next.windup_left > 0.0 and far.windup_left == 0.0, "The second shooter must start after the spacing window while the off-screen shooter waits.")
 
 	run.queue_free()
 	await _wait_ticks(15)

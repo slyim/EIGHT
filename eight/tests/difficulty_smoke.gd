@@ -160,7 +160,7 @@ func _run() -> void:
 	_check(boss.windup_left > 0.0 and boss.pending == Boss.Pattern.BURST and _shots() == 0, "A burst must wind up before any shot is fired.")
 	_check(boss.is_in_group(&"light"), "A wind-up must light its telegraph.")
 	await _ticks(int(Boss.WINDUPS[Boss.Pattern.BURST] * 60.0) + 2)
-	_check(_shots() == Boss.BURST_SHOTS and boss.recover_left > 0.0 and not boss.is_in_group(&"light"), "The burst must land after its wind-up, then the boss recovers (shots %d)." % _shots())
+	_check(_shots() == 6 and boss.recover_left > 0.0 and not boss.is_in_group(&"light"), "The six-shot Penance burst must land after its wind-up, then enter recovery (shots %d)." % _shots())
 	boss.speed = 200.0
 	var resting: Vector2 = boss.global_position
 	await _ticks(10)
@@ -168,7 +168,7 @@ func _run() -> void:
 	for shot: Node in get_nodes_in_group(&"enemy_projectiles"):
 		shot.queue_free()
 	boss.speed = 0.0
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.BURST] * 60.0))
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.BURST] * boss.recovery_scale * 60.0))
 	# Off screen, the boss waits instead of attacking.
 	player.global_position = boss.global_position + Vector2(900.0, 0.0)
 	boss.attack_left = 0.0

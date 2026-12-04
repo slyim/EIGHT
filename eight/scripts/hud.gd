@@ -70,6 +70,7 @@ var announce_tween: Tween
 var stats_refresh_left: float = 0.0
 ## F1 shows the controls line; hidden by default so the screen stays the game's.
 var help_shown: bool = false
+var opening_help: bool = false
 ## Shown liquid levels ease toward the real values; slosh (0..1) swells the wave after a change.
 var heart_shown: float = -1.0
 var heart_trail: float = 1.0
@@ -117,6 +118,8 @@ var perfect_left: float = 0.0
 @onready var boss_panel: Control = $BossPanel
 @onready var boss_name_label: Label = $BossPanel/BossName
 @onready var boss_bar: ProgressBar = $BossPanel/BossBar
+@onready var controls_label: Label = $Controls
+@onready var full_controls_text: String = controls_label.text
 @onready var level_up_panel: Control = $LevelUp
 @onready var level_up_heading: Label = $LevelUp/Box/Heading
 @onready var choice_buttons: Array[Button] = [
@@ -337,7 +340,9 @@ func _process(_delta: float) -> void:
 	_update_side_weapons(player)
 	# Once the run ends the play gauges and the F1 controls step aside for the ending.
 	($Abilities as Control).visible = not run.ended
-	($Controls as Control).visible = help_shown and not run.ended
+	controls_label.visible = _controls_visible() and not run.ended
+	if controls_label.visible:
+		controls_label.text = full_controls_text if help_shown else "WASD / arrows to move   |   Hold left-click or J to attack   |   Shift to dash   |   Hold Space to fly"
 
 	items_label.visible = not run.items.is_empty()
 	if items_label.visible:
@@ -377,7 +382,7 @@ func _update_boss_status() -> void:
 		boss_status_label.text = ""
 		return
 	if is_instance_valid(run.exit_portal):
-		boss_status_label.text = tr("%s DEFEATED - HOLD E IN PORTAL TO LEAVE\nStay to grow stronger; the horde keeps rising") % tr(Run.BOSSES[run.sin_index]["name"])
+		boss_status_label.text = tr("%s DEFEATED - HOLD E IN PORTAL TO LEAVE\nStay to grow stronger; the horde keeps rising") % tr(GlassArt.BOSS_NAMES[run.sin_index])
 		boss_status_label.self_modulate = ALERT_TINT
 		return
 	if run.sin_index == Run.SATAN:
@@ -385,7 +390,7 @@ func _update_boss_status() -> void:
 		boss_status_label.self_modulate = ALERT_TINT
 		return
 	if run.shrines_left <= 0:
-		boss_status_label.text = tr("THE SHRINES ARE BROKEN") if run.shrine_total > 0 else tr("%s APPROACHES") % tr(Run.BOSSES[run.sin_index]["name"])
+		boss_status_label.text = tr("THE SHRINES ARE BROKEN") if run.shrine_total > 0 else tr("%s APPROACHES") % tr(GlassArt.BOSS_NAMES[run.sin_index])
 		boss_status_label.self_modulate = Color.WHITE
 		return
 	var left: int = ceili(run.shrine_time_left)
@@ -779,12 +784,17 @@ func _stats_text() -> String:
 	return "\n".join(lines)
 
 
+func _controls_visible() -> bool:
+	return help_shown or (opening_help and run != null and run.elapsed < 15.0)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if has_node(^"SettingsPanel"):
 		return # The settings panel has the keys while it is open.
 	if event.is_action_pressed(&"toggle_help"):
 		get_viewport().set_input_as_handled()
-		help_shown = not help_shown
+		help_shown = not _controls_visible()
+		opening_help = false
 		return
 	if event.is_action_pressed(&"toggle_stats"):
 		get_viewport().set_input_as_handled()

@@ -64,7 +64,9 @@ func _ready() -> void:
 	(run.hud.get_node(^"SaveFailed/Leave") as Button).pressed.connect(go_to_hub.bind(get_tree()))
 	run.player.camera.zoom = Vector2(WORLD_ZOOM, WORLD_ZOOM)
 	# Shop ranks apply to hub-launched runs only (F6 and tests stay unaffected).
-	Progress.load_saved().apply_upgrades(run)
+	var progress: Progress = Progress.load_saved()
+	progress.apply_upgrades(run)
+	run.hud.opening_help = run.tier == 0 and progress.sealed.is_empty()
 	var settings: Settings = Settings.load_saved()
 	settings.apply_language()
 	settings.apply_display(get_window())

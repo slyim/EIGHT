@@ -41,7 +41,7 @@ theme_type_variation = &"HeadingLabel"
 [node name="Detail" type="Label" parent="Rows/player/Copy"]
 custom_minimum_size = Vector2(560, 0)
 autowrap_mode = 3
-text = "Move with WASD or arrows. Shift or right-click to dash. Hold Space to fly over ground attacks."
+text = "Move with WASD or arrows. Dash with Shift or right-click. Hold Space to fly over ember attacks. Dash or step out of violet attacks."
 
 [node name="spear_light" type="HBoxContainer" parent="Rows"]
 theme_override_constants/separation = 16
@@ -107,7 +107,7 @@ theme_type_variation = &"HeadingLabel"
 [node name="Detail" type="Label" parent="Rows/boss_pride/Copy"]
 custom_minimum_size = Vector2(560, 0)
 autowrap_mode = 3
-text = "Break five shrines. Stay in a broken shrine’s ring for 10 seconds to heal once. Defeat the sin and hold E at the exit. Esc pauses."
+text = "Break five shrines to summon the boss. Guards are optional and drop gear. Stay in a broken shrine’s ring for 10 seconds to heal once. Defeat the boss and hold E at the exit."
 
 [node name="Back" type="Button" parent="Rows"]
 icon = ExtResource("icon_map_trifold_fill")

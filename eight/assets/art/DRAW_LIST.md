@@ -10,7 +10,7 @@ The [asset library](../) contains the [art](./), [audio](../audio/) and [fonts](
 
 | Existing work | Use in the build |
 | --- | --- |
-| `eight_logo_pixel.png` | HUD logo. Owner-supplied design with an explicitly approved AI-assisted pixel adaptation. |
+| `eight_logo_pixel.png` | Hub logo. Owner-supplied design with an explicitly approved AI-assisted pixel adaptation. |
 | `Sprite-0001.png` | Owner-supplied image. Imported, with its role and final status still for the owner to decide. |
 | 23 Aseprite sheets | Procedural temporary art. The drawing list below accounts for every sheet. |
 | Cinzel Bold and Alegreya Sans | Selected, licensed interface fonts. Credits and license files are in the fonts folder. |
@@ -53,4 +53,4 @@ These have no dedicated final sheet. Each row describes what the player sees tod
 | Interface and transitions | Pentagram hub, sin pedestals and relics, sealing ripple, health orb, resource gauges, shrine arrows, shop and choice panels, win/defeat treatment, descent and ascent effects. Preserve text and live values as UI. | `hub.gd`, `hud.gd`, `shop.gd`, `settings_panel.gd`, `resources/ui_theme.tres`; [full-scene stills](handoff/index.html#interface) |
 | Prototype only | Practice target and training floor, if the spear test room is ever shown as finished content. | `prototype.gd`, `practice_target.gd`; [test-space still](handoff/index.html#interface) |
 
-**First drawing batch.** Start with the female purple-cloaked angel and black ox, one husk, the light spear and the corrupted floor. Put them together in the opening encounter and check silhouette, grip position, and contrast at game scale before drawing the rest of the roster.
+**First drawing batch.** Start with the purple-cloaked angel and black ox, one husk, the light spear and the corrupted floor. Check them in motion at game scale, especially where the spear overlaps the angel or the ox blends into the floor. For the first boss sheet, use Ahmet Altuğ Aktaş’s Lilith portrait for the silhouette and palette. Preserve the idle and attack tags, and check the two-shot Penance warning beside her sprite.

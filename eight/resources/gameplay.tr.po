@@ -164,6 +164,9 @@ msgstr "%s YENİLDİ\nİLERLEMEN KAYDEDİLEMEDİ (HATA %d)"
 msgid "WASD / Arrows move   |   Mouse aim   |   Hold LMB / J attack   |   Q / wheel weapon   |   Hold Space fly   |   Shift / RMB dash   |   Esc pause   |   F3 stats   |   R restart   |   Hold E exit   |   F1 hide"
 msgstr "WASD / Oklar hareket   |   Fare nişan   |   Sol tık / J basılı saldırı   |   Q / tekerlek silah   |   Space basılı uç   |   Shift / Sağ tık atıl   |   Esc duraklat   |   F3 istatistik   |   R yeniden   |   E basılı çıkış   |   F1 gizle"
 
+msgid "WASD / arrows to move   |   Hold left-click or J to attack   |   Shift to dash   |   Hold Space to fly"
+msgstr "WASD / oklarla hareket et   |   Saldırmak için sol tıkı veya J’yi basılı tut   |   Shift ile atıl   |   Space’e basılı tutarak uç"
+
 msgid "PAUSED"
 msgstr "DURAKLATILDI"
 

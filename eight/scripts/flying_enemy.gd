@@ -30,6 +30,7 @@ const SHOT_COLOR: Color = Color(0.72, 0.55, 1.0, 1.0)
 
 ## Seconds until the next wind-up; the first shot comes a little early.
 var fire_left: float = 1.4
+var request_windup: Callable
 var windup_left: float = 0.0
 var aim: Vector2 = Vector2.RIGHT
 var bob_time: float = 0.0
@@ -69,7 +70,7 @@ func _physics_process(delta: float) -> void:
 			queue_redraw()
 	else:
 		fire_left -= delta
-		if fire_left <= 0.0:
+		if fire_left <= 0.0 and (not request_windup.is_valid() or bool(request_windup.call(global_position))):
 			windup_left = WINDUP_TIME
 			queue_redraw()
 		# Hold near the preferred distance instead of piling onto the player.

@@ -72,9 +72,9 @@ func _pride(run: Run) -> Boss:
 
 ## True when the shots are exactly one coin ring: every slot but the two gaps, aimed at aim and
 ## turned by turn, each slot once.
-func _is_coin_ring(shots: Array[Node], aim: Vector2, turn: float) -> bool:
+func _is_coin_ring(shots: Array[Node], aim: Vector2, turn: float, step: int = 1) -> bool:
 	var expected: Array[Vector2] = []
-	for slot: int in range(Boss.COIN_SLOTS):
+	for slot: int in range(0, Boss.COIN_SLOTS, step):
 		if slot != Boss.COIN_GAP and slot != Boss.COIN_SLOTS - Boss.COIN_GAP:
 			expected.append(aim.rotated(turn + TAU * slot / Boss.COIN_SLOTS))
 	if shots.size() != expected.size():
@@ -168,7 +168,7 @@ func _run() -> void:
 	_check(player.health < health, "The slam must hit a grounded angel inside it.")
 	player.invulnerable_left = 100000.0
 	await _settle()
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.SLAM] * 60.0) + 2)
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.SLAM] * boss.recovery_scale * 60.0) + 2)
 	# A flying angel clears the slam.
 	boss.start_attack(Boss.Pattern.SLAM)
 	await _take_off(player)
@@ -179,6 +179,7 @@ func _run() -> void:
 	Input.action_release(&"jump")
 	player.invulnerable_left = 100000.0
 	await _ticks(40)
+	await _ticks(ceili(maxf(boss.recover_left, 0.0) * 60.0) + 1)
 	# A heavy front blow breaks the guard: it lands, no slam follows, and the boss stays open.
 	boss.start_attack(Boss.Pattern.GUARD)
 	await _ticks(int(Boss.WINDUPS[Boss.Pattern.GUARD] * 60.0) + 2)
@@ -295,7 +296,7 @@ func _run() -> void:
 	_check(player.health < health and boss.recover_left > 0.0, "The slam must land, then Wrath rests.")
 	player.invulnerable_left = 100000.0
 	await _settle()
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.SLAM] * 60.0) + 2)
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.SLAM] * boss.recovery_scale * 60.0) + 2)
 
 	# Half health: enraged (faster), and a burst follows each charge.
 	# The helper stood the boss still; give it a real base speed to scale.
@@ -340,7 +341,7 @@ func _run() -> void:
 	await _ticks(90)
 	_check(not is_instance_valid(waves[0]), "The rings must fade once they have rolled out.")
 	# Flying over the rings clears them.
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.SHOCKWAVE] * 60.0) + 2)
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.SHOCKWAVE] * boss.recovery_scale * 60.0) + 2)
 	await _take_off(player)
 	boss.start_attack(Boss.Pattern.SHOCKWAVE)
 	player.invulnerable_left = 0.0
@@ -407,8 +408,8 @@ func _run() -> void:
 	var aim: Vector2 = boss.charge_direction
 	await _ticks(int(Boss.WINDUPS[Boss.Pattern.COINS] * 60.0) + 2)
 	var coins: Array[Node] = _take_shots()
-	_check(_is_coin_ring(coins, aim, 0.0), "A coin ring must fill every slot but the gap either side of the angel (%d coins)." % coins.size())
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.COINS] * 60.0) + 2)
+	_check(coins.size() == 6 and _is_coin_ring(coins, aim, 0.0, 2), "Penance coin rings must leave alternating gaps (%d coins)." % coins.size())
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.COINS] * boss.recovery_scale * 60.0) + 2)
 	run.spawn_sin_boss()
 	await _ticks(2)
 	var greed: Boss = run.current_boss
@@ -460,7 +461,7 @@ func _run() -> void:
 	for ring: int in range(3):
 		await _ticks(int(Boss.WINDUPS[Boss.Pattern.COINS] * 60.0) + 1)
 		var volley: Array[Node] = _take_shots()
-		_check(_is_coin_ring(volley, spiral_aim, ring * PI / Boss.COIN_SLOTS), "Spiral ring %d must be the volley's ring turned %d half-slots (%d coins)." % [ring + 1, ring, volley.size()])
+		_check(_is_coin_ring(volley, spiral_aim, ring * PI / Boss.COIN_SLOTS, 2), "Spiral ring %d must be the volley's ring turned %d half-slots (%d coins)." % [ring + 1, ring, volley.size()])
 		player.global_position += Vector2(0.0, 40.0)
 	boss._cancel()
 	run.queue_free()
@@ -514,12 +515,13 @@ func _run() -> void:
 	run.queue_free()
 	await _ticks(2)
 
-	# 6. Lust: kisses are three slow violet air shots.
+	# 6. Lust: two distinct guards and an opening between Lilith's Penance kisses.
 	run = _new_run(0, 2)
 	await _ticks(3)
 	player = run.player
 	player.hit_stop_enabled = false
 	player.invulnerable_left = 100000.0
+	_check(run.guards.size() == 2 and run.guards.all(func(guard: Boss) -> bool: return guard.sprite.animation == &"walk" and guard.patterns == [Boss.Pattern.CHARGE]), "Lust must have two distinct charge-only guards on Penance.")
 	boss = _pride(run)
 	_check(boss.patterns == [Boss.Pattern.CHARGE, Boss.Pattern.KISSES] and boss.reaim_chains, "Lust must open with its charge and kisses (%s)." % [boss.patterns])
 	await _ticks(2)
@@ -528,8 +530,12 @@ func _run() -> void:
 	_check(boss.fan_from_air and boss.get_meta(&"light") == Boss.AIR_TELEGRAPH_LIGHT, "Kisses must be told in violet.")
 	await _ticks(int(Boss.WINDUPS[Boss.Pattern.KISSES] * 60.0) + 1)
 	var kisses: Array[Node] = _take_shots()
-	_check(kisses.size() == Boss.KISS_COUNT and kisses.all(func(kiss: Node) -> bool: return (kiss as EnemyProjectile).from_air and is_equal_approx((kiss as EnemyProjectile).velocity.length(), Boss.KISS_SPEED)), "Kisses must be three slow air shots (%d)." % kisses.size())
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.KISSES] * 60.0) + 2)
+	_check(kisses.size() == 2 and kisses.all(func(kiss: Node) -> bool: return (kiss as EnemyProjectile).from_air and is_equal_approx((kiss as EnemyProjectile).velocity.length(), Boss.KISS_SPEED)), "Penance kisses must be two slow air shots (%d)." % kisses.size())
+	if kisses.size() == 2:
+		var first_kiss: Vector2 = (kisses[0] as EnemyProjectile).velocity
+		var second_kiss: Vector2 = (kisses[1] as EnemyProjectile).velocity
+		_check(is_equal_approx(first_kiss.angle_to(second_kiss), 0.64) and (first_kiss + second_kiss).normalized().dot(boss.charge_direction) > 0.99, "Penance kisses must have an opening in the direction of the original aim.")
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.KISSES] * boss.recovery_scale * 60.0) + 2)
 	# Half health: a blink behind the angel, then a quick charge straight at it.
 	boss.take_hit(boss.max_health / 2 + 1)
 	_check(boss.phase == 2 and boss.patterns.has(Boss.Pattern.BLINK) and boss.combos.get(Boss.Pattern.BLINK, []) == [Boss.Pattern.CHARGE], "At half health Lust must add its blink (%s)." % [boss.patterns])
@@ -572,6 +578,7 @@ func _run() -> void:
 	run = _new_run(1, 2)
 	await _ticks(3)
 	boss = _pride(run)
+	_check(boss.kiss_angles.size() == 3 and boss.recovery_scale == 1.0, "Purgatory Lilith must keep all three kisses and her normal recovery.")
 	_check(boss.phase_combos[1].get(Boss.Pattern.BLINK, []) == [Boss.Pattern.CHARGE, Boss.Pattern.BLINK, Boss.Pattern.CHARGE], "Purgatory Lust must blink twice (%s)." % [boss.phase_combos])
 	# Run the whole chain: two blinks and two charges, each behind its own tell.
 	player = run.player
@@ -657,7 +664,7 @@ func _run() -> void:
 	await _ticks(40)
 	# A leap landing on the angel hurts.
 	boss.attack_left = 999.0
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.LEAP] * 60.0) + 2)
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.LEAP] * boss.recovery_scale * 60.0) + 2)
 	boss.start_attack(Boss.Pattern.LEAP)
 	player.invulnerable_left = 0.0
 	health = player.health
@@ -665,7 +672,7 @@ func _run() -> void:
 	_check(player.health < health, "A leap must hurt an angel still in its circle.")
 	player.invulnerable_left = 100000.0
 	await _settle()
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.LEAP] * 60.0) + 2)
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.LEAP] * boss.recovery_scale * 60.0) + 2)
 	for child: Node in run.actors.get_children():
 		if child is BileZone:
 			child.queue_free()
@@ -679,8 +686,8 @@ func _run() -> void:
 	_take_shots()
 	boss.start_attack(Boss.Pattern.VOMIT)
 	await _ticks(int(Boss.WINDUPS[Boss.Pattern.VOMIT] * 60.0) + 1)
-	_check(_take_shots().size() == Boss.VOMIT_COUNT, "Vomit must be a fan of nine shots.")
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.VOMIT] * 60.0) + 2)
+	_check(_take_shots().size() == 5, "Penance vomit must be a fan of five shots.")
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.VOMIT] * boss.recovery_scale * 60.0) + 2)
 	# The devour pulls the angel in, eats horde enemies (no kill, no heal), and bites.
 	player.global_position = boss.global_position + Vector2(220.0, 0.0)
 	var prey: Enemy = run.spawn_enemy(Run.HUSK, boss.global_position + Vector2(140.0, 20.0))
@@ -708,7 +715,7 @@ func _run() -> void:
 	player.invulnerable_left = 100000.0
 	await _ticks(30)
 	await _settle()
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.DEVOUR] * 60.0) + 2)
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.DEVOUR] * boss.recovery_scale * 60.0) + 2)
 	# A dash is not pulled.
 	player.global_position = boss.global_position + Vector2(220.0, 0.0)
 	boss.start_attack(Boss.Pattern.DEVOUR)
@@ -764,8 +771,8 @@ func _run() -> void:
 	boss.start_attack(Boss.Pattern.SNORE)
 	await _ticks(int(Boss.WINDUPS[Boss.Pattern.SNORE] * 60.0) + 1)
 	var snores: Array[Node] = _take_shots()
-	_check(snores.size() == Boss.SNORE_COUNT and snores.all(func(shot: Node) -> bool: return is_equal_approx((shot as EnemyProjectile).velocity.length(), Boss.SNORE_SPEED)) and snores.any(func(shot: Node) -> bool: return (shot as EnemyProjectile).velocity.normalized().dot(snore_aim) > 0.999), "A snore must be a slow ring with one shot at the angel (%d)." % snores.size())
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.SNORE] * 60.0) + 2)
+	_check(snores.size() == 5 and snores.all(func(shot: Node) -> bool: return is_equal_approx((shot as EnemyProjectile).velocity.length(), Boss.SNORE_SPEED)) and snores.any(func(shot: Node) -> bool: return (shot as EnemyProjectile).velocity.normalized().dot(snore_aim) > 0.999), "Penance snore must be a slow five-shot ring with one shot at the angel (%d)." % snores.size())
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.SNORE] * boss.recovery_scale * 60.0) + 2)
 	var sludge_center: Vector2 = player.global_position
 	boss.start_attack(Boss.Pattern.SLUDGE)
 	player.global_position = sludge_center + Vector2(0.0, 320.0)
@@ -820,7 +827,7 @@ func _run() -> void:
 	var dozing: Vector2 = boss.global_position
 	await _ticks(30)
 	_check(boss.napping and boss.recover_left > 0.0 and boss.global_position.distance_to(dozing) < 0.5, "A napping Sloth must lie still, wide open.")
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.NAP] * 60.0))
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.NAP] * boss.recovery_scale * 60.0))
 	_check(not boss.napping, "The nap must end.")
 	boss.speed = 0.0
 	await _settle()
@@ -891,7 +898,7 @@ func _run() -> void:
 	_check(player.health < health, "The thrust must hit an angel in its lane.")
 	player.invulnerable_left = 100000.0
 	await _settle()
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.THRUST] * 60.0) + 2)
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.THRUST] * boss.recovery_scale * 60.0) + 2)
 	boss.start_attack(Boss.Pattern.MIRROR)
 	player.global_position = Vector2(0.0, 120.0)
 	player.invulnerable_left = 0.0
@@ -899,7 +906,7 @@ func _run() -> void:
 	await _ticks(int(Boss.WINDUPS[Boss.Pattern.THRUST] * 60.0) + 2)
 	_check(player.health == health, "Stepping out of the lane must dodge the thrust.")
 	player.invulnerable_left = 100000.0
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.THRUST] * 60.0) + 2)
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.THRUST] * boss.recovery_scale * 60.0) + 2)
 	# Against the bow: three shots in the bow's rhythm, and it keeps its distance.
 	player.weapon = MountedPlayer.Weapon.BOW
 	player.global_position = Vector2(200.0, 0.0)
@@ -913,7 +920,7 @@ func _run() -> void:
 	await _ticks(int(Boss.CHAINED_SHOT_WINDUP * 2.0 * 60.0) + 4)
 	boss.attacked.disconnect(volley_watch)
 	_check(volley_steps == [Boss.Pattern.SHOT, Boss.Pattern.SHOT, Boss.Pattern.SHOT] and _take_shots().size() == 3, "Against the bow the mirror must fire three shots (%s)." % [volley_steps])
-	await _ticks(int(Boss.RECOVERIES[Boss.Pattern.SHOT] * 60.0) + 2)
+	await _ticks(ceili(Boss.RECOVERIES[Boss.Pattern.SHOT] * boss.recovery_scale * 60.0) + 2)
 	boss.attack_left = 999.0
 	boss.speed = 105.0
 	player.global_position = Vector2(100.0, 0.0)

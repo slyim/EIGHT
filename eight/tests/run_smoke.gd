@@ -176,7 +176,7 @@ func _run() -> void:
 	_leave_pacts(run)
 	await _wait_ticks(2)
 	var boss: Boss = run.current_boss
-	_check(boss != null and boss.boss_name.begins_with("PRIDE"), "The last shrine must summon Pride.")
+	_check(boss != null and boss.boss_name == "ODIN", "The last shrine must summon Odin.")
 	boss.take_hit(boss.max_health)
 	await _wait_ticks(2)
 	_check(is_instance_valid(run.exit_portal) and not run.ended, "The sin must open an exit without ending the run.")

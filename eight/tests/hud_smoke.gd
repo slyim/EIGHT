@@ -44,7 +44,6 @@ func _tap(keycode: Key) -> void:
 ## Checks everything in names is on screen and clear of the rest. BossStatus and BossPanel
 ## take turns in one slot, so a call lists only one of them.
 func _check_layout(hud: Hud, names: PackedStringArray) -> void:
-	names.append("Logo")
 	names.append("StageStatus")
 	names.append("Difficulty")
 	var screen: Rect2 = hud.get_global_rect()
@@ -71,10 +70,7 @@ func _run() -> void:
 	await _wait_ticks(3)
 	var hud: Hud = run.hud
 	var player: MountedPlayer = run.player
-	var logo: TextureRect = hud.get_node("Logo") as TextureRect
-	_check(logo.texture != null and logo.is_visible_in_tree(), "The owner's pixel logo must be visible.")
-	# Its art has no whole-pixel grid, so nearest sampling would draw uneven pixels: it is smoothed.
-	_check(logo.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "The logo must be smoothly filtered.")
+	_check(not hud.has_node("Logo"), "The logo must stay out of the run HUD.")
 
 	# No prototype labels; the controls line waits for F1 and the debug overlay for F3.
 	_check(not hud.has_node("AssetNotice") and not hud.has_node("Title"), "The HUD must not carry prototype labels.")
@@ -84,6 +80,18 @@ func _run() -> void:
 	_check(controls.is_visible_in_tree(), "F1 must show the controls line.")
 	await _tap(KEY_F1)
 	_check(not controls.is_visible_in_tree(), "F1 must hide the controls line again.")
+	hud.opening_help = true
+	await _wait_ticks(2)
+	_check(controls.is_visible_in_tree() and (controls as Label).text.contains("Hold left-click or J"), "A beginner run must show the short controls at the start.")
+	await _tap(KEY_F1)
+	_check(not controls.is_visible_in_tree(), "F1 must dismiss the automatic controls without reopening them.")
+	hud.opening_help = true
+	var before_help_expiry: float = run.elapsed
+	run.elapsed = 15.0
+	await _wait_ticks(2)
+	_check(not controls.is_visible_in_tree(), "Automatic controls must expire after 15 seconds.")
+	hud.opening_help = false
+	run.elapsed = before_help_expiry
 	_check(not hud.stats_panel.visible, "The stats overlay must start hidden.")
 	await _toggle_stats(hud)
 	_check(hud.stats_panel.visible and hud.debug_label.text.contains("FPS"), "F3 must show the filled stats overlay.")
@@ -155,7 +163,7 @@ func _run() -> void:
 		var tip: Vector2 = tips[index][0]
 		_check(is_equal_approx(tip.distance_to(angel), Hud.SHRINE_MARKER_RING), "A marker must ride the ring around the angel.")
 		_check((tips[index][1] as Vector2).dot((spots[index] - player.global_position).normalized()) > 0.99, "A marker must point toward its shrine.")
-		for node_name: String in ["StatusPanel", "BossStatus", "StageStatus", "Difficulty", "Logo", "Abilities", "Controls"]:
+		for node_name: String in ["StatusPanel", "BossStatus", "StageStatus", "Difficulty", "Abilities", "Controls"]:
 			_check(not (hud.get_node(node_name) as Control).get_global_rect().grow(12.0).has_point(tip), "A marker must not sit on %s (at %s)." % [node_name, tip])
 	player.global_position = Run.shrine_spots()[0] + Vector2(0.0, 120.0)
 	await _wait_ticks(2)
@@ -178,7 +186,7 @@ func _run() -> void:
 	_check(hud.boss_tag.visible and absf(tag_rect.get_center().x - expected.x) < 1.5 and absf(tag_rect.end.y - expected.y) < 1.5, "Unhosted, the boss tag must sit centered on %s (tag %s)." % [expected, tag_rect])
 	boss.take_hit(boss.max_health)
 	await process_frame
-	_check(hud.boss_status_label.text.begins_with("PRIDE DEFEATED") and hud.boss_status_label.text.contains("HOLD E"), "The exit prompt must explain leaving.")
+	_check(hud.boss_status_label.text.begins_with("ODIN DEFEATED") and hud.boss_status_label.text.contains("HOLD E"), "The exit prompt must name the boss and explain leaving.")
 	# An exit off the view gets its own marker on the ring, pointing at it; none once in view.
 	player.global_position = run.exit_portal.global_position + Vector2(0.0, 900.0)
 	await _wait_ticks(3)

@@ -1,6 +1,6 @@
 extends SceneTree
 ## One sin's map through the real director: difficulty scaling, five shrines on a pentagram
-## with a guard each, the countdown, healing, the sin boss, the exit portal, and post-boss
+## with two guards, the countdown, healing, the sin boss, the exit portal, and post-boss
 ## scaling. Native Godot only.
 
 var failures: int = 0
@@ -71,16 +71,16 @@ func _run() -> void:
 	run.elapsed = 0.0
 	run.set_physics_process(true)
 
-	# Five shrines on the points of a pentagram, each with a weaker sin guard beside it.
+	# Five shrines on the points of a pentagram, with two guards on separate approaches.
 	var shrines: Array[Breakable] = _shrines(run)
 	_check(shrines.size() == Run.SHRINE_COUNT and run.shrines_left == Run.SHRINE_COUNT, "The map must place five shrines (got %d)." % shrines.size())
 	for index: int in range(shrines.size()):
 		var expected: Vector2 = Vector2.from_angle(-PI * 0.5 + TAU * index / Run.SHRINE_COUNT) * Run.SHRINE_RING
 		_check(shrines[index].position.is_equal_approx(expected), "Shrine %d must stand on its pentagram point." % index)
 		_check(shrines[index].is_in_group(&"light"), "A standing shrine must glow as a light.")
-	_check(run.guards.size() == Run.SHRINE_COUNT and run.current_boss == null, "Each shrine needs one guard, and no sin boss yet.")
+	_check(run.guards.size() == Run.GUARD_COUNT and run.current_boss == null, "Two guards defend the shrine route before the sin arrives.")
 	for guard: Boss in run.guards:
-		_check(guard.boss_name.begins_with("PRIDE GUARD") and guard.max_health < int(Run.BOSSES[0]["health"]), "Guards must be weaker Pride copies (%s, %d)." % [guard.boss_name, guard.max_health])
+		_check(guard.boss_name == "PRIDE GUARD" and guard.max_health < int(Run.BOSSES[0]["health"]) and guard.frames == Run.GUARD_FRAMES, "Guards must be weaker and look distinct from Odin (%s, %d)." % [guard.boss_name, guard.max_health])
 		_check(guard.leash > 0.0 and guard.global_position.distance_to(guard.home) < 220.0, "A guard must start beside its shrine.")
 
 	# A guard defends only near its shrine: far away it walks home, near it chases.
@@ -110,7 +110,7 @@ func _run() -> void:
 	for each: Boss in run.guards.duplicate():
 		each.take_hit(each.max_health)
 	await _ticks(2)
-	_check(run.guards.is_empty() and run.current_boss == null and run.kills == Run.SHRINE_COUNT, "Killing guards must count kills without summoning the sin.")
+	_check(run.guards.is_empty() and run.current_boss == null and run.kills == Run.GUARD_COUNT, "Killing guards must count kills without summoning the sin.")
 
 	# Only player blows damage a shrine; enemies and boss shots do not.
 	var shrine: Breakable = shrines[0]
@@ -163,7 +163,7 @@ func _run() -> void:
 	boss._attack(Boss.Pattern.SUMMON)
 	await _ticks(1)
 	_check(run.enemy_count > horde_before, "The sin itself must still summon minions.")
-	_check(run.shrines_left == 0 and boss != null and boss.boss_name == "PRIDE" and boss.max_health >= int(Run.BOSSES[0]["health"]), "The last shrine must summon the full Pride boss.")
+	_check(run.shrines_left == 0 and boss != null and boss.boss_name == "ODIN" and boss.max_health >= int(Run.BOSSES[0]["health"]), "The last shrine must summon Odin at full strength.")
 	_check(run.spawn_sin_boss() == null, "The sin must never be summoned twice.")
 	countdown = run.shrine_time_left
 	await _ticks(30)

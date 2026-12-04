@@ -5,6 +5,7 @@
 - Files: all `.aseprite` sprites in this folder and their `.ase_bake.res` Aseprite Wizard bake files. The `placeholder_` file prefix is kept only so existing scene and script references stay valid.
 - Source: drawn by code in `tools/placeholder_art.lua` (AI-written, run in Aseprite's batch mode) for EIGHT, from the owner's character and realm direction. They are generated, not hand-drawn. No external images, packs, or generative-image services were used.
 - Palette and style direction: supplied by the EIGHT project owner (21-color palette, dark dithered mood, 32x32 base size).
+- Runtime palettes: Combat bosses use inks sampled from Ahmet Altuğ Aktaş's [boss portraits](../vector/CREDITS.md). The shader colors the existing generated frames. Shrine guards reuse the generated brute sheet.
 - Rights: created for this repository; no third-party license applies.
 - Redrawing: hand-drawn art can replace any file under the same name, tags (animation names), and canvas size; the game picks it up on import.
 

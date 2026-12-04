@@ -82,7 +82,17 @@ func _run() -> void:
 		_check(map.sin_index == index and authored > 0 and map.obstacles.get_child_count() == authored and map.obstacles.get_child(0).position == first, "Map %d must keep its authored obstacles." % index)
 		_check(not map.lava_layout.is_empty() and map.lava.pools.size() == map.lava_layout.size(), "Map %d must use its authored lava." % index)
 		var expected: int = 0 if index == Run.SATAN else Run.SHRINE_COUNT
-		_check(map.shrines_left == expected and map.guards.size() == expected, "Map %d must have %d shrines and guards (got %d, %d)." % [index, expected, map.shrines_left, map.guards.size()])
+		var expected_guards: int = 0 if index == Run.SATAN else Run.GUARD_COUNT
+		_check(map.shrines_left == expected and map.guards.size() == expected_guards, "Map %d must have %d shrines and %d guards (got %d guards)." % [index, expected, expected_guards, map.guards.size()])
+		if index != Run.SATAN:
+			var bypassed_guard: Boss = map.guards[0]
+			bypassed_guard._fire(Vector2.RIGHT)
+			var guard_projectile: Node = get_first_node_in_group(&"enemy_projectiles")
+			var boss: Boss = map.spawn_sin_boss()
+			await _ticks(3)
+			_check(boss == map.current_boss and map.spawn_sin_boss() == null and map.guards.is_empty(), "Map %d must summon one boss without shrine guards." % index)
+			_check(boss.sprite.get_instance_shader_parameter(&"ink_from_0") is Vector3, "Map %d must apply the portrait palette." % index)
+			_check(not is_instance_valid(bypassed_guard) and not is_instance_valid(guard_projectile) and map.kills == 0, "Bypassed guards and their shots must leave without awarding kills.")
 		map.free()
 	await _ticks(2)
 
@@ -95,7 +105,7 @@ func _run() -> void:
 	bare.spawning_enabled = false
 	root.add_child(bare)
 	await _ticks(3)
-	_check(bare.shrines_left == 0 and bare.current_boss != null and bare.current_boss.boss_name.begins_with("GREED"), "A map with no shrines must summon its sin after landing.")
+	_check(bare.shrines_left == 0 and bare.current_boss != null and bare.current_boss.boss_name == "MIDAS", "Greed without shrines must summon Midas after landing.")
 	bare.free()
 	await _ticks(2)
 

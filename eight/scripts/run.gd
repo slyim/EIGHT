@@ -28,6 +28,7 @@ const LANDING_CLEARANCE: float = 260.0
 const DESCENT_HEIGHT: float = 420.0
 const DESCENT_TIME: float = 1.6
 ## BOSSES index of Satan's map: no shrines; the horde comes through the ritual, then Satan.
+const LUST: int = 2
 const SATAN: int = 7
 ## Satan's three targetable parts share the old boss's total health and scaling.
 const SATAN_HEAD_HEALTH: int = 280
@@ -53,11 +54,12 @@ const SAVED_AMBIENT: Color = Color(1.9, 2.2, 2.05, 1.0)
 ## Satan's shrines stand on the points of a pentagram this far from the landing site.
 const SHRINE_COUNT: int = 5
 const SHRINE_RING: float = 1300.0
-## PLACEHOLDER guards: a weaker copy of the map's sin boss beside each shrine. It defends the
-## shrine while the angel is within GUARD_LEASH of it, and otherwise returns to it.
+## PLACEHOLDER guards defend nearby shrines and return home when the angel leaves their leash.
 const GUARD_HEALTH_SCALE: float = 0.35
 const GUARD_LEASH: float = 520.0
 const GUARD_OFFSET: float = 130.0
+const GUARD_COUNT: int = 2
+const GUARD_FRAMES: SpriteFrames = preload("res://assets/art/placeholder/placeholder_enemy_brute.aseprite")
 ## PLACEHOLDER healing: ground this far around a destroyed shrine shows healed, with a light.
 const HEAL_RADIUS: float = 300.0
 const SHRINE_HEAL_RADIUS: float = 96.0
@@ -112,7 +114,17 @@ const SFX: Dictionary[StringName, AudioStream] = {
 }
 ## Minimum seconds between repeats, so hordes do not stack dozens of identical sounds.
 const SFX_SPACING: float = 0.045
+const SFX_REPEAT_SPACING: Dictionary[StringName, float] = {
+	&"enemy_hit": 0.09, &"enemy_death": 0.13, &"pickup_xp": 0.11,
+}
+const SFX_GAIN_DB: Dictionary[StringName, float] = {
+	&"enemy_hit": -10.0, &"enemy_death": -10.0, &"spear_thrust": -8.0, &"spear_sweep": -8.0,
+	&"boss_attack": -4.0, &"player_hurt": -4.0,
+}
 const SFX_VOICES: int = 16
+const SFX_PRIORITY_VOICES: int = 4
+const SFX_PRIORITY: Array[StringName] = [&"boss_attack", &"boss_spawn", &"player_hurt", &"victory", &"defeat"]
+const PENANCE_RANGED_SPACING: float = 0.42
 
 ## Roster indices into ENEMY_TYPES (and the columns of ENEMY_UNLOCK and SIN_ENEMY_WEIGHTS).
 const HUSK: int = 0
@@ -362,6 +374,7 @@ const SIN_ENEMY_WEIGHTS: Array[Array] = [
 	[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 3.0, 0.0],
 	[3.0, 3.0, 2.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 ]
+const PENANCE_LUST_WEIGHTS: Array[float] = [2.0, 4.0, 0.0, 1.25, 0.0, 1.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 ## PLACEHOLDER spawn pace per map (interval multiplier): Sloth's horde comes slower.
 const SIN_SPAWN_PACE: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.4, 1.0]
 ## One difficulty unit per minute; tiers step every two units.
@@ -491,6 +504,8 @@ var ended: bool = false
 var victory: bool = false
 var sfx_players: Array[AudioStreamPlayer] = []
 var sfx_next_voice: int = 0
+var sfx_next_priority_voice: int = 0
+var ranged_windup_left: float = 0.0
 var sfx_last_played: Dictionary[StringName, float] = {}
 ## Static decorations, drawn once with the floor: [texture, position, flip].
 var decor_props: Array[Array] = []
@@ -537,7 +552,6 @@ func _ready() -> void:
 	for index: int in range(SFX_VOICES):
 		var voice: AudioStreamPlayer = AudioStreamPlayer.new()
 		voice.bus = &"Master"
-		voice.volume_db = -6.0
 		# Level-up and victory sounds play while the tree is paused.
 		voice.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(voice)
@@ -603,12 +617,19 @@ func _on_player_landed() -> void:
 
 func play_sfx(sound: StringName, pitch_jitter: float = 0.08) -> void:
 	var now: float = Time.get_ticks_msec() / 1000.0
-	if now - float(sfx_last_played.get(sound, -1.0)) < SFX_SPACING:
+	if now - float(sfx_last_played.get(sound, -1.0)) < SFX_REPEAT_SPACING.get(sound, SFX_SPACING):
 		return
 	sfx_last_played[sound] = now
-	var voice: AudioStreamPlayer = sfx_players[sfx_next_voice]
-	sfx_next_voice = (sfx_next_voice + 1) % sfx_players.size()
+	var regular_voices: int = SFX_VOICES - SFX_PRIORITY_VOICES
+	var voice: AudioStreamPlayer
+	if sound in SFX_PRIORITY:
+		voice = sfx_players[regular_voices + sfx_next_priority_voice]
+		sfx_next_priority_voice = (sfx_next_priority_voice + 1) % SFX_PRIORITY_VOICES
+	else:
+		voice = sfx_players[sfx_next_voice]
+		sfx_next_voice = (sfx_next_voice + 1) % regular_voices
 	voice.stream = SFX[sound]
+	voice.volume_db = SFX_GAIN_DB.get(sound, -6.0)
 	voice.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
 	voice.play()
 
@@ -854,14 +875,20 @@ func grant_relic() -> void:
 	hud.announce_relic(kind)
 
 
-## One guard per shrine, standing on its outer side.
+## Two guarded approaches leave room to pass between them.
 func _spawn_guards() -> void:
 	guards.clear()
+	var shrines: Array[Breakable] = []
 	for child: Node in obstacles.get_children():
 		var shrine: Breakable = child as Breakable
-		if shrine == null or shrine.kind != Breakable.Kind.SHRINE:
-			continue
+		if shrine != null and shrine.kind == Breakable.Kind.SHRINE:
+			shrines.append(shrine)
+	for index: int in range(mini(GUARD_COUNT, shrines.size())):
+		var shrine: Breakable = shrines[mini(index * 2, shrines.size() - 1)]
 		var guard: Boss = _make_boss(GUARD_HEALTH_SCALE, true)
+		guard.frames = GUARD_FRAMES
+		guard.radius = 22.0
+		(guard.get_node(^"Sprite") as AnimatedSprite2D).position.y = -16.0
 		guard.boss_name = "%s GUARD" % BOSSES[sin_index]["name"]
 		guard.home = shrine.position
 		guard.leash = GUARD_LEASH
@@ -875,11 +902,11 @@ func _on_guard_died(guard: Enemy) -> void:
 	kills += 1
 	feathers_earned += FEATHERS_PER_GUARD
 	guards.erase(guard)
-	play_sfx(&"boss_death", 0.0)
+	play_sfx(&"enemy_death", 0.0)
 	_spawn_poof(guard.global_position)
 	spawn_pickup(Pickup.Kind.XP, guard.global_position, guard.xp_value)
-	drop_evolution(guard.global_position + Vector2(0.0, 30.0))
-	spawn_pickup(Pickup.Kind.RELIC, guard.global_position + Vector2(30.0, 0.0), 0)
+	drop_evolution(_open_spot(guard.global_position + Vector2(0.0, 30.0), 12.0))
+	spawn_pickup(Pickup.Kind.RELIC, _open_spot(guard.global_position + Vector2(30.0, 0.0), 12.0), 0)
 
 
 ## Drops an evolution item for a weapon that has not evolved yet (none once both have).
@@ -897,6 +924,7 @@ func _physics_process(delta: float) -> void:
 	if ended or not has_landed:
 		return
 	elapsed += delta
+	ranged_windup_left = maxf(0.0, ranged_windup_left - delta)
 	if shrines_left > 0:
 		shrine_time_left = maxf(0.0, shrine_time_left - delta)
 		if shrine_time_left == 0.0:
@@ -1011,7 +1039,11 @@ func xp_needed() -> int:
 
 ## A weighted pick from this map's mix among the roster entries unlocked by difficulty.
 func _pick_enemy_type() -> int:
-	var weights: Array = SIN_ENEMY_WEIGHTS[sin_index]
+	var weights: Array = PENANCE_LUST_WEIGHTS if tier == 0 and sin_index == LUST else SIN_ENEMY_WEIGHTS[sin_index]
+	if tier == 0 and sin_index != LUST:
+		weights = weights.duplicate()
+		for ranged_type: int in [FLYER, CASTER, MORTAR]:
+			weights[ranged_type] *= 0.55
 	var total: float = 0.0
 	for index: int in range(weights.size()):
 		if difficulty() >= ENEMY_UNLOCK[index]:
@@ -1054,7 +1086,10 @@ func spawn_enemy(type_index: int, at: Vector2) -> Enemy:
 	var damage_scale: float = rules["damage"] * (1.0 + difficulty() * HORDE_DAMAGE_GAIN * rules["damage_scaling"])
 	enemy.contact_damage = roundi(float(data["damage"]) * damage_scale * enemy_damage_scale)
 	if enemy is FlyingEnemy:
-		(enemy as FlyingEnemy).shot_damage = roundi((enemy as FlyingEnemy).shot_damage * damage_scale)
+		var ranged: FlyingEnemy = enemy as FlyingEnemy
+		ranged.shot_damage = roundi(ranged.shot_damage * damage_scale)
+		if tier == 0:
+			ranged.request_windup = _allow_ranged_windup
 	enemy.frames = data["frames"] as SpriteFrames
 	enemy.position = at
 	enemy.target = player
@@ -1064,6 +1099,15 @@ func spawn_enemy(type_index: int, at: Vector2) -> Enemy:
 	actors.add_child(enemy)
 	enemy_count += 1
 	return enemy
+
+
+func _allow_ranged_windup(at: Vector2) -> bool:
+	if ended or not has_landed or ranged_windup_left > 0.0:
+		return false
+	if not get_viewport_rect().has_point(get_canvas_transform() * at):
+		return false
+	ranged_windup_left = PENANCE_RANGED_SPACING
+	return true
 
 
 ## Turns a freshly spawned horde enemy into a champion elite (PLACEHOLDER tint and ring).
@@ -1114,8 +1158,19 @@ func _make_boss(health_scale: float = 1.0, guard: bool = false) -> Boss:
 	boss.shot_damage = roundi(boss.shot_damage * damage_scale)
 	boss.frames = data["frames"] as SpriteFrames
 	boss.patterns.assign(data["patterns"])
+	if tier == 0:
+		boss.projectile_step = 2
 	if guard:
 		boss.patterns.erase(Boss.Pattern.SUMMON)
+		if sin_index == LUST:
+			boss.patterns.erase(Boss.Pattern.KISSES)
+	elif tier == 0:
+		if sin_index == LUST:
+			boss.kiss_angles = [-0.32, 0.32]
+		boss.attack_interval *= 1.25
+		boss.recovery_scale = 1.35
+		boss.contact_damage = roundi(boss.contact_damage * 0.8)
+		boss.shot_damage = roundi(boss.shot_damage * 0.8)
 	# Smarter tiers add the generic patterns this sin lacks, in a fixed order.
 	var extras: Array[int] = []
 	var extra: int = rules["patterns"]
@@ -1222,7 +1277,14 @@ func _make_boss(health_scale: float = 1.0, guard: bool = false) -> Boss:
 func spawn_sin_boss() -> Boss:
 	if ended or current_boss != null or sin_boss_defeated:
 		return null
+	# Bypassing the guards still leads to a single boss encounter.
+	for guard: Boss in guards:
+		if is_instance_valid(guard):
+			guard.set_physics_process(false)
+			guard.queue_free()
+	guards.clear()
 	var boss: Boss = _make_boss()
+	boss.boss_name = GlassArt.BOSS_NAMES[sin_index]
 	if sin_index == SATAN:
 		satan_parts.assign([boss])
 		satan_max_health = boss.max_health
@@ -1242,6 +1304,7 @@ func spawn_sin_boss() -> Boss:
 	boss.attacked.connect(_plan_summon)
 	boss.decoys_requested.connect(_on_decoys)
 	actors.add_child(boss)
+	GlassArt.apply_boss_palette(boss.sprite, sin_index)
 	current_boss = boss
 	if sin_index == SATAN:
 		_spawn_satan_hands(boss)
@@ -1299,6 +1362,7 @@ func _spawn_satan_hands(head: Boss) -> void:
 		hand.position = _open_spot(head.global_position + Vector2(side * SATAN_HAND_OFFSET, 40.0), hand.radius + 8.0)
 		hand.died.connect(_on_boss_died)
 		actors.add_child(hand)
+		GlassArt.apply_boss_palette(hand.sprite, SATAN)
 		hand.attack_left = hand.attack_interval * (0.5 + hands.size())
 		hands.append(hand)
 		satan_parts.append(hand)
@@ -1417,6 +1481,7 @@ func _on_decoys(boss: Boss, _count: int) -> void:
 		decoy.position = spot
 		decoy.died.connect(func(gone: Enemy) -> void: _spawn_poof(gone.global_position))
 		actors.add_child(decoy)
+		GlassArt.apply_boss_palette(decoy.sprite, sin_index)
 		decoy.sprite.self_modulate = Boss.DECOY_TINT
 
 

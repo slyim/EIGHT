@@ -75,8 +75,8 @@ msgstr "ŞEYTAN\n%d / %d YADİGAR"
 msgid "Move and evade"
 msgstr "Hareket et ve kaçın"
 
-msgid "Move with WASD or arrows. Shift or right-click to dash. Hold Space to fly over ground attacks."
-msgstr "WASD veya ok tuşlarıyla hareket et. Atılmak için Shift veya sağ tık. Yer saldırılarının üzerinden uçmak için Space'e basılı tut."
+msgid "Move with WASD or arrows. Dash with Shift or right-click. Hold Space to fly over ember attacks. Dash or step out of violet attacks."
+msgstr "WASD veya ok tuşlarıyla hareket et. Shift veya sağ tıkla atıl. Köz rengi saldırıların üzerinden uçmak için Space’e basılı tut. Mor saldırılardan atılarak veya yana çekilerek kaç."
 
 msgid "Aim and attack"
 msgstr "Nişan al ve saldır"
@@ -93,8 +93,8 @@ msgstr "Deneyim topla. Bir yükseltmeye tıkla veya numarasını tuşla. Yan sil
 msgid "Seal the realm"
 msgstr "Diyarı mühürle"
 
-msgid "Break five shrines. Stay in a broken shrine’s ring for 10 seconds to heal once. Defeat the sin and hold E at the exit. Esc pauses."
-msgstr "Beş sunağı yık. Kırılan sunağın halkasında 10 saniye kalıp bir kez iyileş. Günahı yen ve çıkışta E’yi basılı tut. Esc oyunu duraklatır."
+msgid "Break five shrines to summon the boss. Guards are optional and drop gear. Stay in a broken shrine’s ring for 10 seconds to heal once. Defeat the boss and hold E at the exit."
+msgstr "Boss’u çağırmak için beş sunağı yık. Muhafızlarla dövüşmek isteğe bağlıdır. Onları yenersen ekipman düşürürler. Yıkılan sunağın halkasında 10 saniye kalarak bir kez iyileşebilirsin. Boss’u yen ve çıkışta E’yi basılı tut."
 
 msgid "BACK TO HUB"
 msgstr "MERKEZE DÖN"

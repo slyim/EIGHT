@@ -15,5 +15,5 @@ The original filename and image contents are preserved.
 - Adaptation: AI-assisted pixel-art recoloring made with the built-in image-generation tool at the owner's explicit request to adapt this logo and add it to the game. Made at the owner's explicit request.
 - Design retained: EIGHT lettering, hooked serifs, and the tall numeral 8 interwoven behind the G. Colors follow the owner's mint/steel and plum/mauve/rose palette.
 - Use and rights: supplied and adapted for EIGHT at the owner's direction. No separate third-party reuse license or creator attribution was supplied; none is asserted here. No third-party asset pack was used.
-- Status: owner-requested logo adaptation. RGBA PNG with transparent background; the hub and run HUD display it with smooth filtering (its art has no whole-pixel grid, so nearest sampling would draw uneven pixels). The supplied design and other authored assets have not been replaced.
+- Status: owner-requested logo adaptation. The hub displays the transparent PNG with smooth filtering to keep its edges even.
 - Tool and exact generation prompt: see [eight_logo_pixel.md](eight_logo_pixel.md).

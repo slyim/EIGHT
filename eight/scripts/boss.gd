@@ -37,7 +37,6 @@ const WINDUPS: Array[float] = [0.6, 0.55, 0.5, 0.4, 0.35, 0.7, 0.6, 0.55, 0.35, 
 ## angel, so it rests longer: long enough to walk back into spear reach.
 const RECOVERIES: Array[float] = [0.8, 0.5, 0.5, 0.5, 0.5, 0.6, 0.6, 0.5, 0.6, 0.6, 0.4, 0.8, 0.5, 0.8, 0.6, 0.5, 2.0, 2.0, 0.5, 0.8, 0.5, 0.5, 0.8]
 ## PLACEHOLDER kisses: a fan of slow air shots.
-const KISS_COUNT: int = 3
 const KISS_SPREAD: float = 0.22
 const KISS_SPEED: float = 185.0
 ## PLACEHOLDER blink: the circle sits this far behind the angel (from the boss's side).
@@ -144,6 +143,9 @@ const TELEGRAPH_LIGHT: Color = Color(1.0, 0.5, 0.2, 0.35)
 var boss_name: String = "BOSS"
 var patterns: Array[int] = []
 var attack_interval: float = 2.5
+var recovery_scale: float = 1.0
+var projectile_step: int = 1
+var kiss_angles: Array[float] = [-KISS_SPREAD, 0.0, KISS_SPREAD]
 var attack_left: float = 2.0
 var windup_left: float = 0.0
 ## The pattern being wound up, released when windup_left runs out.
@@ -270,7 +272,7 @@ func _ready() -> void:
 
 
 func _base_animation() -> StringName:
-	return &"idle"
+	return &"walk" if frames != null and not frames.has_animation(&"idle") else &"idle"
 
 
 func charge_speed() -> float:
@@ -387,9 +389,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		sprite.flip_h = satan_hand_side < 0
 	var attacking: bool = windup_left > 0.0 or charge_left > 0.0 or attack_pose_left > 0.0
-	var animation: StringName = &"attack" if attacking else &"idle"
-	if sprite.sprite_frames != null and sprite.animation != animation:
-		sprite.play(animation)
+	if frames != null:
+		var animation: StringName = &"attack" if attacking and frames.has_animation(&"attack") else _base_animation()
+		if sprite.animation != animation:
+			sprite.play(animation)
 	_touch_player()
 
 
@@ -598,7 +601,7 @@ func _finish(pattern: int) -> void:
 			cycle_index += 1
 			start_attack(next)
 			return
-	recover_left = RECOVERIES[pattern]
+	recover_left = RECOVERIES[pattern] * recovery_scale
 
 
 func _cancel() -> void:
@@ -644,10 +647,10 @@ func _attack(pattern: int) -> void:
 		Pattern.CHARGE:
 			charge_left = CHARGE_TIME
 		Pattern.BURST:
-			for index: int in range(BURST_SHOTS):
+			for index: int in range(0, BURST_SHOTS, projectile_step):
 				_fire(Vector2.RIGHT.rotated(TAU * index / BURST_SHOTS))
 		Pattern.AIMED:
-			for index: int in range(-2, 3):
+			for index: int in range(-2, 3, projectile_step):
 				_fire(charge_direction.rotated(index * AIMED_SPREAD))
 		Pattern.SUMMON:
 			summon_requested.emit(self, SUMMON_COUNT)
@@ -655,8 +658,8 @@ func _attack(pattern: int) -> void:
 			for direction: Vector2 in coin_directions():
 				_fire(direction)
 		Pattern.KISSES:
-			for index: int in range(KISS_COUNT):
-				_fire(charge_direction.rotated((index - (KISS_COUNT - 1) * 0.5) * KISS_SPREAD), KISS_SPEED)
+			for angle: float in kiss_angles:
+				_fire(charge_direction.rotated(angle), KISS_SPEED)
 		Pattern.LEAP:
 			global_position = leap_spot
 			slam_flash_left = SLAM_FLASH
@@ -671,13 +674,13 @@ func _attack(pattern: int) -> void:
 			_spawn_hazard(bile)
 			bile.global_position = leap_spot
 		Pattern.VOMIT:
-			for index: int in range(VOMIT_COUNT):
+			for index: int in range(0, VOMIT_COUNT, projectile_step):
 				_fire(charge_direction.rotated((index - (VOMIT_COUNT - 1) * 0.5) * VOMIT_SPREAD))
 		Pattern.DEVOUR:
 			devour_left = DEVOUR_TIME
 			add_to_group(&"light")
 		Pattern.SNORE:
-			for index: int in range(SNORE_COUNT):
+			for index: int in range(0, SNORE_COUNT, projectile_step):
 				_fire(charge_direction.rotated(TAU * index / SNORE_COUNT), SNORE_SPEED)
 		Pattern.SLUDGE:
 			for spot: Vector2 in sludge_spots:
@@ -752,7 +755,7 @@ func _attack(pattern: int) -> void:
 ## turned by the running volley.
 func coin_directions() -> Array[Vector2]:
 	var directions: Array[Vector2] = []
-	for slot: int in range(COIN_SLOTS):
+	for slot: int in range(0, COIN_SLOTS, projectile_step):
 		if slot == COIN_GAP or slot == COIN_SLOTS - COIN_GAP:
 			continue
 		directions.append(charge_direction.rotated(coin_turn + TAU * slot / COIN_SLOTS))
@@ -820,6 +823,7 @@ func advance_phase() -> void:
 func _spawn_hazard(hazard: Node2D) -> void:
 	get_parent().add_child(hazard)
 	died.connect(hazard.queue_free.unbind(1))
+	tree_exiting.connect(hazard.queue_free)
 
 
 func display_name() -> String:
@@ -882,6 +886,12 @@ static func draw_circle_tell(item: CanvasItem, radius: float, fill: float, air: 
 
 func _draw() -> void:
 	# PLACEHOLDER telegraphs. The name tag is HUD UI.
+	if leash > 0.0:
+		for side: float in [-1.0, 1.0]:
+			var edge: Vector2 = Vector2((radius + 8.0) * side, 4.0)
+			var point: Vector2 = edge - Vector2(5.0 * side, 6.0)
+			draw_line(edge, point, BACKING, 5.0)
+			draw_line(edge, point, SUMMON_MARK, 2.0)
 	if pose_left > 0.0:
 		# The phase pose: a pale ring swelling out in steps.
 		var grow: float = floorf((1.0 - pose_left / PHASE_POSE) * 4.0) / 4.0
@@ -913,14 +923,14 @@ func _draw() -> void:
 			# The lane the boss will cover, as wide as the boss, up to the first obstacle.
 			draw_lane(self, charge_direction, charge_length, radius, fill)
 		Pattern.BURST:
-			for index: int in range(BURST_SHOTS):
+			for index: int in range(0, BURST_SHOTS, projectile_step):
 				var ray: Vector2 = Vector2.RIGHT.rotated(TAU * index / BURST_SHOTS)
 				draw_tell(self, ray * radius, ray * (radius + 24.0 + 40.0 * fill), Color(EMBER, 0.8))
 			draw_arc(Vector2.ZERO, radius + 8.0, 0.0, TAU, 32, BACKING, 6.0)
 			draw_arc(Vector2.ZERO, radius + 8.0, 0.0, TAU, 32, Color(EMBER, 0.5 + 0.5 * fill), 2.0)
 		Pattern.AIMED:
 			# Ember for a ground fan (fly over it), violet for an air fan (dash or step out).
-			for index: int in range(-2, 3):
+			for index: int in range(-2, 3, projectile_step):
 				var ray: Vector2 = charge_direction.rotated(index * AIMED_SPREAD)
 				draw_tell(self, ray * radius, ray * (radius + 60.0 + 200.0 * fill), Color(VIOLET if fan_from_air else EMBER, 0.9 if fan_from_air else 0.7))
 			if fan_from_air:
@@ -948,26 +958,27 @@ func _draw() -> void:
 			for direction: Vector2 in coin_directions():
 				draw_tell(self, direction * radius, direction * (radius + 36.0 + 64.0 * fill), Color(EMBER, 0.8))
 		Pattern.KISSES:
-			# Three violet rays and an arc across their mouth: slow air shots (dash or step aside).
-			for index: int in range(KISS_COUNT):
-				var ray: Vector2 = charge_direction.rotated((index - (KISS_COUNT - 1) * 0.5) * KISS_SPREAD)
+			for angle: float in kiss_angles:
+				var ray: Vector2 = charge_direction.rotated(angle)
 				draw_tell(self, ray * radius, ray * (radius + 40.0 + 100.0 * fill), Color(VIOLET, 0.9))
 			var mouth: float = charge_direction.angle()
-			draw_arc(Vector2.ZERO, radius + 12.0, mouth - KISS_SPREAD, mouth + KISS_SPREAD, 12, BACKING, 6.0)
-			draw_arc(Vector2.ZERO, radius + 12.0, mouth - KISS_SPREAD, mouth + KISS_SPREAD, 12, VIOLET, 2.0)
+			var first: float = mouth + kiss_angles[0]
+			var last: float = mouth + kiss_angles[kiss_angles.size() - 1]
+			draw_arc(Vector2.ZERO, radius + 12.0, first, last, 12, BACKING, 6.0)
+			draw_arc(Vector2.ZERO, radius + 12.0, first, last, 12, VIOLET, 2.0)
 		Pattern.LEAP:
 			# Where it will land: the angel's spot, a wide ember circle (fly over it or leave it).
 			draw_circle_tell(self, LEAP_RADIUS, fill, false, leap_spot - global_position)
 			var toward_leap: Vector2 = (leap_spot - global_position).normalized()
 			draw_tell(self, toward_leap * (radius + 4.0), toward_leap * (radius + 28.0), Color(EMBER, 0.85))
 		Pattern.VOMIT:
-			for index: int in range(VOMIT_COUNT):
+			for index: int in range(0, VOMIT_COUNT, projectile_step):
 				var spray: Vector2 = charge_direction.rotated((index - (VOMIT_COUNT - 1) * 0.5) * VOMIT_SPREAD)
 				draw_tell(self, spray * radius, spray * (radius + 40.0 + 120.0 * fill), Color(EMBER, 0.7))
 		Pattern.DEVOUR:
 			_draw_cone(fill)
 		Pattern.SNORE:
-			for index: int in range(SNORE_COUNT):
+			for index: int in range(0, SNORE_COUNT, projectile_step):
 				var ray: Vector2 = charge_direction.rotated(TAU * index / SNORE_COUNT)
 				draw_tell(self, ray * radius, ray * (radius + 24.0 + 40.0 * fill), Color(EMBER, 0.8))
 		Pattern.SLUDGE:

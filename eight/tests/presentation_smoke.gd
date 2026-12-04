@@ -193,17 +193,17 @@ func _run() -> void:
 	_check(satan.boss_intro == null and satan.satan_parts.all(func(part: Boss) -> bool: return part.is_physics_processing()), "Every Satan part must resume after the card.")
 	satan.free()
 
-	# Sins without an illustration still use the same card, with no blank portrait plate.
-	var fallback: BossIntro = (load("res://scenes/boss_intro.tscn") as PackedScene).instantiate() as BossIntro
-	fallback.map = 1
-	root.add_child(fallback)
-	await _ticks(3)
-	_check(not (fallback.get_node(^"Slider/Portrait") as TextureRect).visible and (fallback.get_node(^"Slider/TextBlock/BossName") as Label).text == "MIDAS", "A sin without art must keep the text-only card.")
-	fallback.free()
+	for pair: Array in [[0, "odin.png"], [1, "midas.png"], [4, "wendigo.png"]]:
+		var arrival: BossIntro = (load("res://scenes/boss_intro.tscn") as PackedScene).instantiate() as BossIntro
+		arrival.map = pair[0]
+		root.add_child(arrival)
+		var new_portrait: TextureRect = arrival.get_node(^"Slider/Portrait") as TextureRect
+		_check(new_portrait.visible and new_portrait.texture != null and new_portrait.texture.resource_path.ends_with(pair[1]), "The new boss card must show %s." % pair[1])
+		arrival.free()
 	current_scene = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	await _ticks(10)
 	if failures == 0:
-		print("Presentation smoke passed: white spear, four-frame eye flyer, glass portraits at three hub scales, hover/focus previews, Turkish About, Kerberos/Satan cards and text-only fallback.")
+		print("Presentation smoke passed: white spear, four-frame eye flyer, glass portraits at three hub scales, hover/focus previews, Turkish About and boss arrival cards.")
 	quit(failures)

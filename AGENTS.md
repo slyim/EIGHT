@@ -19,6 +19,12 @@
 - Never edit generated `.godot/` data or LFS pointer contents. Binary assets are managed through Git LFS.
 - Do not add unlicensed assets, private data, API keys, or exported builds. The repository is public.
 
+## Code navigation
+
+- Use Codebase Memory through the local `cbm` CLI for cross-file tracing. Use `rg` for narrow searches.
+- Reuse the `EIGHT` index. To refresh it from the repository root in PowerShell, run `cbm index_repository --repo-path (Get-Location).Path --name EIGHT --mode full --persistence false --doc-candidates false`. The index stays in the local Codebase Memory cache.
+- Trace a symbol with `cbm trace_path --project EIGHT --function-name <symbol> --direction both`. Confirm important edges in source and check signal connections directly in GDScript and scene files.
+
 ## Verification and delivery
 
 - Run `godot --headless --path eight --editor --import --quit` from the repository root after relevant changes. If `godot` is not on PATH, use the installed executable's full path.

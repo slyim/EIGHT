@@ -82,7 +82,7 @@ func _run() -> void:
 	_check(not controls.is_visible_in_tree(), "F1 must hide the controls line again.")
 	hud.opening_help = true
 	await _wait_ticks(2)
-	_check(controls.is_visible_in_tree() and (controls as Label).text.contains("Hold left-click or J"), "A beginner run must show the short controls at the start.")
+	_check(controls.is_visible_in_tree() and (controls as Label).text.contains("left-click or J"), "A beginner run must show the short controls at the start.")
 	await _tap(KEY_F1)
 	_check(not controls.is_visible_in_tree(), "F1 must dismiss the automatic controls without reopening them.")
 	hud.opening_help = true

@@ -63,7 +63,7 @@ theme_type_variation = &"HeadingLabel"
 [node name="Detail" type="Label" parent="Rows/spear_light/Copy"]
 custom_minimum_size = Vector2(560, 0)
 autowrap_mode = 3
-text = "Aim with the mouse. Hold left-click or J to attack. Q or the wheel switches spear and bow."
+text = "Auto-attack aims at the nearest enemy or shrine and strikes on its own. Move the mouse or hold left-click or J to aim yourself. Q or the wheel switches spear and bow."
 
 [node name="pickup_xp" type="HBoxContainer" parent="Rows"]
 theme_override_constants/separation = 16

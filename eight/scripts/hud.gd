@@ -354,7 +354,7 @@ func _process(_delta: float) -> void:
 	($Abilities as Control).visible = not run.ended
 	controls_label.visible = _controls_visible() and not run.ended
 	if controls_label.visible:
-		controls_label.text = full_controls_text if help_shown else "WASD / arrows to move   |   Hold left-click or J to attack   |   Shift to dash   |   Hold Space to fly"
+		controls_label.text = full_controls_text if help_shown else "WASD / arrows to move   |   Auto-attack aims for you; hold left-click or J to aim   |   Shift to dash   |   Hold Space to fly"
 
 	items_label.visible = not run.items.is_empty()
 	if items_label.visible:

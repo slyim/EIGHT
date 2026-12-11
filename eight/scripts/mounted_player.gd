@@ -42,6 +42,15 @@ const FLIGHT_BOB_PERIOD: float = 1.0
 ## flying enemies on layer 5). Walls stop it either way.
 const SPEAR_GROUND_MASK: int = 1 | 4 | 8
 const SPEAR_AIR_MASK: int = 1 | 16
+## Layers an arrow strikes (Arrow.hit_mask): practice targets and enemies on the ground and in the air.
+const BOW_HIT_MASK: int = 4 | 8 | 16
+## Auto-attack: seconds the mouse keeps the aim after it moves; the bow's auto-aim reach as a
+## share of its range (so shots land before they fade); how much nearer (px) another target
+## must be to take the aim from the current one; seconds between target picks.
+const MANUAL_AIM_TIME: float = 0.6
+const AUTO_BOW_REACH: float = 0.8
+const TARGET_STICKINESS: float = 24.0
+const RETARGET_INTERVAL: float = 0.1
 ## Widest gap, at the spear tip, between the rays that find obstacles in the finisher's sweep.
 const FINISHER_RAY_SPACING: float = 24.0
 const SLASH_FRAMES: SpriteFrames = preload("res://assets/art/traced/vfx_slash.tres")
@@ -237,9 +246,17 @@ var hit_stop_enabled: bool = true:
 		if not value and hit_stop_timer != null:
 			hit_stop_timer = null
 			Engine.time_scale = 1.0
-## Settings: the current weapon attacks toward the aim as if attack were held. Off in the scene
-## so F6 runs and tests attack only on input; hub-launched runs take the saved setting (on).
+## Settings: the current weapon aims itself at the nearest target in its reach and attacks it.
+## Off in the scene so F6 runs and tests attack only on input; hub-launched runs take the saved
+## setting (on).
 var auto_attack: bool = false
+## Auto-attack's target (an enemy or a standing shrine) in the current weapon's reach, or null.
+var auto_target: Node2D = null
+## Set while auto_target names one: a freed target reads as null, so this tells loss from none.
+var has_auto_target: bool = false
+var retarget_left: float = 0.0
+## Seconds left in which the mouse, having just moved, aims instead of auto-attack.
+var manual_aim_left: float = 0.0
 ## The current dash can still earn a perfect dodge.
 var perfect_ready: bool = false
 ## Targets the current dash has already struck: each takes one dash hit per dash.
@@ -291,6 +308,8 @@ func _input(event: InputEvent) -> void:
 	# Handled as events so a mouse-wheel tick (pressed and released at once) is never missed.
 	if event.is_action_pressed(&"switch_weapon") and not is_dead and not is_descending():
 		switch_weapon()
+	elif event is InputEventMouseMotion:
+		manual_aim_left = MANUAL_AIM_TIME
 
 
 ## Toggles spear and bow. Cancels any combo in progress; the recovery carries over.
@@ -301,6 +320,7 @@ func switch_weapon() -> void:
 	combo_window_left = 0.0
 	finisher_resolved = true
 	attack_buffer_left = 0.0
+	retarget_left = 0.0
 	weapon_switched.emit(weapon)
 
 
@@ -426,6 +446,15 @@ func _physics_process(delta: float) -> void:
 		dash_struck.clear()
 		dashed.emit()
 
+	# After the dash, which keeps the mouse aim; the mouse aims while attack is held or it just moved.
+	_update_auto_target(delta)
+	manual_aim_left = maxf(0.0, manual_aim_left - delta)
+	if auto_target != null and manual_aim_left <= 0.0 and not Input.is_action_pressed(&"attack"):
+		var to_target: Vector2 = auto_target.global_position - global_position
+		if not to_target.is_zero_approx():
+			aim_distance = to_target.length()
+			aim_direction = to_target / aim_distance
+
 	# A dash ignores any pull; either way the pull is spent each tick (it never builds up).
 	if dash_time_left > 0.0:
 		velocity = dash_direction * dash_speed
@@ -536,6 +565,61 @@ func _push(collider: Object, scale: float) -> void:
 		enemy.knockback *= scale
 
 
+## Re-picks auto-attack's target every RETARGET_INTERVAL, or at once when it dies or breaks.
+func _update_auto_target(delta: float) -> void:
+	retarget_left -= delta
+	if not auto_attack:
+		auto_target = null
+		has_auto_target = false
+		return
+	var lost: bool = has_auto_target and (not is_instance_valid(auto_target)
+		or (auto_target is Enemy and (auto_target as Enemy).health <= 0)
+		or (auto_target is Breakable and not (auto_target as Breakable).is_standing()))
+	if lost or retarget_left <= 0.0:
+		retarget_left = RETARGET_INTERVAL
+		auto_target = _pick_auto_target(null if lost else auto_target)
+		has_auto_target = auto_target != null
+
+
+## The nearest living enemy or standing shrine the current weapon can strike now: within the
+## spear's reach (only what shares the angel's level) or the bow's. The current target keeps
+## the aim until another is TARGET_STICKINESS nearer, so the aim does not flicker between two.
+func _pick_auto_target(current: Node2D) -> Node2D:
+	var spear_mask: int = SPEAR_AIR_MASK if is_airborne() else SPEAR_GROUND_MASK
+	var mask: int = spear_mask if weapon == Weapon.SPEAR else BOW_HIT_MASK
+	var reach: float = spear_reach if weapon == Weapon.SPEAR else bow_range * AUTO_BOW_REACH
+	var best: Node2D = null
+	var best_gap: float = INF
+	for list: Array[Enemy] in [Enemy._active_horde, Enemy._active_bosses]:
+		for enemy: Enemy in list:
+			if not is_instance_valid(enemy) or enemy.health <= 0 or enemy.collision_layer & mask == 0:
+				continue
+			var gap: float = global_position.distance_to(enemy.global_position) - enemy.radius
+			if gap <= reach:
+				gap -= TARGET_STICKINESS if enemy == current else 0.0
+				if gap < best_gap:
+					best = enemy
+					best_gap = gap
+	# Shrines are World obstacles (not in the enemy lists): a small query finds the few nearby.
+	var circle: CircleShape2D = CircleShape2D.new()
+	circle.radius = reach
+	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
+	query.shape = circle
+	query.transform = Transform2D(0.0, global_position)
+	query.collision_mask = 1
+	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 16):
+		var shrine: Breakable = result["collider"] as Breakable
+		if shrine == null or shrine.kind != Breakable.Kind.SHRINE or not shrine.is_standing():
+			continue
+		var gap: float = global_position.distance_to(shrine.global_position) - minf(shrine.size.x, shrine.size.y) * 0.5
+		if gap <= reach:
+			gap -= TARGET_STICKINESS if shrine == current else 0.0
+			if gap < best_gap:
+				best = shrine
+				best_gap = gap
+	return best
+
+
 func _update_attack(delta: float) -> void:
 	cooldown_left = maxf(0.0, cooldown_left - delta)
 	combo_window_left = maxf(0.0, combo_window_left - delta)
@@ -544,7 +628,7 @@ func _update_attack(delta: float) -> void:
 	if weapon == Weapon.BOW:
 		_update_bow()
 		return
-	var wants_attack: bool = auto_attack or Input.is_action_pressed(&"attack") or attack_buffer_left > 0.0
+	var wants_attack: bool = auto_target != null or Input.is_action_pressed(&"attack") or attack_buffer_left > 0.0
 	if wants_attack and cooldown_left <= 0.0 and attack_time_left <= 0.0:
 		attack_buffer_left = 0.0
 		attack_connected = false
@@ -588,10 +672,10 @@ func _update_attack(delta: float) -> void:
 		combo_window_left = combo_window if attack_step < COMBO_LENGTH - 1 else 0.0
 
 
-## Same input and timing rules as the spear: press or hold attack; a press within
-## combo_window of the last shot's recovery continues the combo.
+## Same input and timing rules as the spear: press or hold attack (or have a target in reach
+## with auto-attack on); a press within combo_window of the last shot's recovery continues the combo.
 func _update_bow() -> void:
-	var wants_attack: bool = auto_attack or Input.is_action_pressed(&"attack") or attack_buffer_left > 0.0
+	var wants_attack: bool = auto_target != null or Input.is_action_pressed(&"attack") or attack_buffer_left > 0.0
 	if not wants_attack or cooldown_left > 0.0:
 		return
 	attack_buffer_left = 0.0

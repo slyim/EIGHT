@@ -84,8 +84,8 @@ msgstr "WASD veya ok tuşlarıyla hareket et. Shift veya sağ tıkla atıl. Köz
 msgid "Aim and attack"
 msgstr "Nişan al ve saldır"
 
-msgid "Aim with the mouse. Hold left-click or J to attack. Q or the wheel switches spear and bow."
-msgstr "Fareyle nişan al. Saldırmak için sol tık veya J'ye basılı tut. Q veya fare tekerleği mızrak ve yay arasında geçiş yapar."
+msgid "Auto-attack aims at the nearest enemy or shrine and strikes on its own. Move the mouse or hold left-click or J to aim yourself. Q or the wheel switches spear and bow."
+msgstr "Otomatik saldırı en yakın düşmana veya sunağa nişan alıp kendiliğinden vurur. Kendin nişan almak için fareyi oynat veya sol tıkı ya da J'yi basılı tut. Q veya fare tekerleği mızrak ve yay arasında geçiş yapar."
 
 msgid "Build your strength"
 msgstr "Gücünü artır"

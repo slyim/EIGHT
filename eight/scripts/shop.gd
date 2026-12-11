@@ -117,6 +117,6 @@ func _pop_in(control: Control, delay: float) -> void:
 
 ## A bought row flashes bright, then settles.
 func _flash(row: Control) -> void:
-	row.modulate = Color(2.0, 2.0, 1.6, 1.0)
+	row.modulate = Color(1.8, 1.8, 1.8, 1.0)
 	var tween: Tween = row.create_tween().set_ignore_time_scale()
 	tween.tween_property(row, ^"modulate", Color.WHITE, 0.35)

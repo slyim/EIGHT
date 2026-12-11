@@ -1,0 +1,43 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/traced/enemy_husk.res" id="1_pq638"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_y0hkh"]
+atlas = ExtResource("1_pq638")
+region = Rect2(1, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l0olf"]
+atlas = ExtResource("1_pq638")
+region = Rect2(35, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_03w0w"]
+atlas = ExtResource("1_pq638")
+region = Rect2(1, 35, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_uk4mu"]
+atlas = ExtResource("1_pq638")
+region = Rect2(35, 35, 32, 32)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_y0hkh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l0olf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_03w0w")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_uk4mu")
+}],
+"loop": 1,
+"name": &"walk",
+"speed": 8.0
+}]

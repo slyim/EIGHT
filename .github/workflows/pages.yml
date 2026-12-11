@@ -19,21 +19,21 @@ jobs:
         with:
           lfs: true
           persist-credentials: false
-      - name: Install Godot 4.7.2 and the Web release template
+      - name: Install Godot 4.8 and the Web release template
         run: |
-          release=https://github.com/godotengine/godot/releases/download/4.7.2-stable
-          editor=Godot_v4.7.2-stable_linux.x86_64
-          templates=Godot_v4.7.2-stable_export_templates.tpz
+          release=https://github.com/godotengine/godot/releases/download/4.8-stable
+          editor=Godot_v4.8-stable_linux.x86_64
+          templates=Godot_v4.8-stable_export_templates.tpz
           curl --fail --location --silent --show-error --retry 3 --output "$editor.zip" "$release/$editor.zip"
           curl --fail --location --silent --show-error --retry 3 --output "$templates" "$release/$templates"
           sha256sum --check <<EOF
-          cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $editor.zip
-          f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  $templates
+          df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  $editor.zip
+          b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  $templates
           EOF
           unzip -q "$editor.zip" -d "$RUNNER_TEMP"
           install "$RUNNER_TEMP/$editor" "$RUNNER_TEMP/godot"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-          template_dir="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.7.2.stable"
+          template_dir="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.8.stable"
           mkdir -p "$template_dir"
           unzip -q -j "$templates" templates/web_nothreads_release.zip -d "$template_dir"
       - name: Export the game

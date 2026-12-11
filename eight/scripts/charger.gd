@@ -28,7 +28,9 @@ var dash_length: float = 0.0
 func _physics_process(delta: float) -> void:
 	if health <= 0 or not is_instance_valid(target) or target.is_dead:
 		return
-	_tick_flash(delta)
+	_step_shared(delta)
+	if hit_flash > 0.0:
+		_tick_flash(delta)
 	var to_target: Vector2 = target.global_position - global_position
 	cooldown_left = maxf(0.0, cooldown_left - delta)
 	if windup_left > 0.0:
@@ -38,6 +40,7 @@ func _physics_process(delta: float) -> void:
 		knockback = Vector2.ZERO
 		if windup_left <= 0.0:
 			dash_left = DASH_TIME
+			($Sprite/Squash as Squash).stretch()
 		queue_redraw()
 	elif dash_left > 0.0:
 		dash_left -= delta
@@ -52,9 +55,12 @@ func _physics_process(delta: float) -> void:
 		velocity = knockback
 	else:
 		velocity = to_target.normalized() * speed + knockback
+		if speed > 0.0 and (separation.x != 0.0 or separation.y != 0.0):
+			velocity += _clamped_separation()
 		if cooldown_left <= 0.0 and to_target.length() <= CHARGE_RANGE and not target.is_descending():
 			_start_windup(to_target.normalized())
-	knockback = knockback.move_toward(Vector2.ZERO, 1400.0 * delta)
+	if knockback.x != 0.0 or knockback.y != 0.0:
+		knockback = knockback.move_toward(Vector2.ZERO, 1400.0 * delta)
 	move_and_slide()
 	_face(dash_direction.x if dash_left > 0.0 or windup_left > 0.0 else to_target.x)
 	_touch_player()

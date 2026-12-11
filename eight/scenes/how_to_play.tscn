@@ -2,10 +2,10 @@
 
 [ext_resource type="Theme" path="res://resources/ui_theme.tres" id="theme"]
 [ext_resource type="Script" path="res://scripts/how_to_play.gd" id="script"]
-[ext_resource type="SpriteFrames" path="res://assets/art/placeholder/placeholder_player.aseprite" id="player"]
-[ext_resource type="SpriteFrames" path="res://assets/art/placeholder/placeholder_spear_light.aseprite" id="spear_light"]
-[ext_resource type="SpriteFrames" path="res://assets/art/placeholder/placeholder_pickup_xp.aseprite" id="pickup_xp"]
-[ext_resource type="SpriteFrames" path="res://assets/art/placeholder/placeholder_boss_pride.aseprite" id="boss_pride"]
+[ext_resource type="SpriteFrames" path="res://assets/art/traced/player.tres" id="player"]
+[ext_resource type="SpriteFrames" path="res://assets/art/traced/spear_light.tres" id="spear_light"]
+[ext_resource type="SpriteFrames" path="res://assets/art/traced/pickup_xp.tres" id="pickup_xp"]
+[ext_resource type="SpriteFrames" path="res://assets/art/traced/boss_pride.tres" id="boss_pride"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/map-trifold-fill.svg" id="icon_map_trifold_fill"]
 
 [node name="HowToPlay" type="CenterContainer"]
@@ -29,7 +29,7 @@ custom_minimum_size = Vector2(80, 66)
 
 [node name="Sprite" type="AnimatedSprite2D" parent="Rows/player/Icon"]
 position = Vector2(40, 33)
-texture_filter = 1
+texture_filter = 4
 sprite_frames = ExtResource("player")
 animation = &"idle"
 autoplay = "idle"
@@ -51,7 +51,7 @@ custom_minimum_size = Vector2(80, 66)
 
 [node name="Sprite" type="AnimatedSprite2D" parent="Rows/spear_light/Icon"]
 position = Vector2(40, 33)
-texture_filter = 1
+texture_filter = 4
 sprite_frames = ExtResource("spear_light")
 animation = &"idle"
 autoplay = "idle"
@@ -73,7 +73,7 @@ custom_minimum_size = Vector2(80, 66)
 
 [node name="Sprite" type="AnimatedSprite2D" parent="Rows/pickup_xp/Icon"]
 position = Vector2(40, 33)
-texture_filter = 1
+texture_filter = 4
 sprite_frames = ExtResource("pickup_xp")
 animation = &"idle"
 autoplay = "idle"
@@ -95,7 +95,7 @@ custom_minimum_size = Vector2(80, 66)
 
 [node name="Sprite" type="AnimatedSprite2D" parent="Rows/boss_pride/Icon"]
 position = Vector2(40, 33)
-texture_filter = 1
+texture_filter = 4
 sprite_frames = ExtResource("boss_pride")
 animation = &"idle"
 autoplay = "idle"

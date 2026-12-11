@@ -7,6 +7,10 @@ signal finished(victory: bool)
 ## Any enemy (horde, guard, sin, Satan) took damage: where (world), how much, whether it was a
 ## finisher or evolved strike (shown gold), and a stable key per enemy so numbers can stack.
 signal enemy_damaged(at: Vector2, amount: int, heavy: bool, key: int)
+## Emitted when a numbered horde wave begins (1, 2, 3...).
+signal wave_started(wave_number: int)
+## Emitted when the short rest between numbered waves begins.
+signal wave_break_started(next_wave_number: int, duration: float)
 ## Survival run on one sin's map: horde spawning, experience, life, items, Satan's five
 ## shrines with their guards and countdown, then the sin boss and an exit portal. Arena
 ## layout, sprites, audio, stats, upgrades, and items are PLACEHOLDER content, not final design.
@@ -16,12 +20,12 @@ const ENEMY_SCENE: PackedScene = preload("res://scenes/enemy.tscn")
 const PORTAL_SCENE: PackedScene = preload("res://scenes/exit_portal.tscn")
 const BOSS_SCENE: PackedScene = preload("res://scenes/boss.tscn")
 const BOSS_INTRO_SCENE: PackedScene = preload("res://scenes/boss_intro.tscn")
-const FLOOR_FRAMES: SpriteFrames = preload("res://assets/art/placeholder/placeholder_env_floor.aseprite")
+const FLOOR_FRAMES: SpriteFrames = preload("res://assets/art/traced/env_floor.tres")
 const BREAKABLE_SCENE: PackedScene = preload("res://scenes/breakable.tscn")
-const DECOR_FRAMES: SpriteFrames = preload("res://assets/art/placeholder/placeholder_env_decor.aseprite")
-const POOF_FRAMES: SpriteFrames = preload("res://assets/art/placeholder/placeholder_vfx_poof.aseprite")
+const DECOR_FRAMES: SpriteFrames = preload("res://assets/art/traced/env_decor.tres")
+const POOF_FRAMES: SpriteFrames = preload("res://assets/art/traced/vfx_poof.tres")
 const PIXEL_SCALE: float = 2.0
-const LANDING_FRAMES: SpriteFrames = preload("res://assets/art/placeholder/placeholder_env_landing.aseprite")
+const LANDING_FRAMES: SpriteFrames = preload("res://assets/art/traced/env_landing.tres")
 const DECOR_COUNT: int = 460
 ## Decorations stay clear of the landing site in the middle of the plain.
 const LANDING_CLEARANCE: float = 260.0
@@ -36,8 +40,8 @@ const SATAN_HAND_HEALTH: int = 120
 const SATAN_HEAD_RADIUS: float = 72.0
 const SATAN_HAND_RADIUS: float = 30.0
 const SATAN_HAND_OFFSET: float = 170.0
-const SATAN_HEAD_ART: String = "res://assets/art/placeholder/placeholder_boss_satan_head.aseprite"
-const SATAN_HAND_ART: String = "res://assets/art/placeholder/placeholder_boss_satan_hand.aseprite"
+const SATAN_HEAD_ART: String = "res://assets/art/traced/boss_satan_head.tres"
+const SATAN_HAND_ART: String = "res://assets/art/traced/boss_satan_hand.tres"
 ## PLACEHOLDER seconds after landing on Satan's map before Satan arrives; the horde comes
 ## meanwhile, so the angel levels before the final fight.
 const RITUAL_TIME: float = 40.0
@@ -59,7 +63,7 @@ const GUARD_HEALTH_SCALE: float = 0.35
 const GUARD_LEASH: float = 520.0
 const GUARD_OFFSET: float = 130.0
 const GUARD_COUNT: int = 2
-const GUARD_FRAMES: SpriteFrames = preload("res://assets/art/placeholder/placeholder_enemy_brute.aseprite")
+const GUARD_FRAMES: SpriteFrames = preload("res://assets/art/traced/enemy_brute.tres")
 ## PLACEHOLDER healing: ground this far around a destroyed shrine shows healed, with a light.
 const HEAL_RADIUS: float = 300.0
 const SHRINE_HEAL_RADIUS: float = 96.0
@@ -144,27 +148,27 @@ const MIRROR: int = 11
 ## heavy brutes barely move. An optional "split" key makes the enemy die into that many of a
 ## type (which never split themselves).
 const ENEMY_TYPES: Array[Dictionary] = [
-	{"health": 1, "speed": 105.0, "radius": 14.0, "xp": 1, "damage": 10, "knockback": 240.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_husk.aseprite")},
-	{"health": 1, "speed": 165.0, "radius": 10.0, "xp": 1, "damage": 8, "knockback": 310.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_imp.aseprite")},
-	{"health": 4, "speed": 72.0, "radius": 22.0, "xp": 4, "damage": 25, "knockback": 120.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_brute.aseprite")},
+	{"health": 1, "speed": 105.0, "radius": 14.0, "xp": 1, "damage": 10, "knockback": 240.0, "frames": preload("res://assets/art/traced/enemy_husk.tres")},
+	{"health": 1, "speed": 165.0, "radius": 10.0, "xp": 1, "damage": 8, "knockback": 310.0, "frames": preload("res://assets/art/traced/enemy_imp.tres")},
+	{"health": 4, "speed": 72.0, "radius": 22.0, "xp": 4, "damage": 25, "knockback": 120.0, "frames": preload("res://assets/art/traced/enemy_brute.tres")},
 	# Flying: hovers at a distance and fires aimed shots that reach an airborne player.
-	{"health": 2, "speed": 120.0, "radius": 14.0, "xp": 3, "damage": 8, "knockback": 220.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_imp.aseprite"), "scene": preload("res://scenes/flying_enemy.tscn")},
+	{"health": 2, "speed": 120.0, "radius": 14.0, "xp": 3, "damage": 8, "knockback": 220.0, "frames": preload("res://assets/art/traced/enemy_imp.tres"), "scene": preload("res://scenes/flying_enemy.tscn")},
 	# Charger: stops, shows a lane, dashes along it, then stands still (punish it then).
-	{"health": 3, "speed": 95.0, "radius": 18.0, "xp": 3, "damage": 18, "knockback": 160.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_brute.aseprite"), "scene": preload("res://scenes/charger.tscn")},
+	{"health": 3, "speed": 95.0, "radius": 18.0, "xp": 3, "damage": 18, "knockback": 160.0, "frames": preload("res://assets/art/traced/enemy_brute.tres"), "scene": preload("res://scenes/charger.tscn")},
 	# Ground caster: keeps its distance and fires ground shots after an ember glint.
-	{"health": 2, "speed": 110.0, "radius": 12.0, "xp": 3, "damage": 8, "knockback": 260.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_imp.aseprite"), "scene": preload("res://scenes/ground_caster.tscn")},
+	{"health": 2, "speed": 110.0, "radius": 12.0, "xp": 3, "damage": 8, "knockback": 260.0, "frames": preload("res://assets/art/traced/enemy_imp.tres"), "scene": preload("res://scenes/ground_caster.tscn")},
 	# Bomber: runs in, lights a fuse, and explodes, hurting the angel and nearby enemies.
-	{"health": 1, "speed": 150.0, "radius": 11.0, "xp": 2, "damage": 22, "knockback": 300.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_imp.aseprite"), "scene": preload("res://scenes/bomber.tscn")},
+	{"health": 1, "speed": 150.0, "radius": 11.0, "xp": 2, "damage": 22, "knockback": 300.0, "frames": preload("res://assets/art/traced/enemy_imp.tres"), "scene": preload("res://scenes/bomber.tscn")},
 	# Splitter: dies into two husks.
-	{"health": 4, "speed": 80.0, "radius": 20.0, "xp": 2, "damage": 15, "knockback": 140.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_brute.aseprite"), "scene": preload("res://scenes/splitter.tscn"), "split": {"type": HUSK, "count": 2}},
+	{"health": 4, "speed": 80.0, "radius": 20.0, "xp": 2, "damage": 15, "knockback": 140.0, "frames": preload("res://assets/art/traced/enemy_brute.tres"), "scene": preload("res://scenes/splitter.tscn"), "split": {"type": HUSK, "count": 2}},
 	# Shielder: blocks blows from its front; finishers break its guard.
-	{"health": 4, "speed": 70.0, "radius": 20.0, "xp": 4, "damage": 18, "knockback": 100.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_brute.aseprite"), "scene": preload("res://scenes/shielder.tscn")},
+	{"health": 4, "speed": 70.0, "radius": 20.0, "xp": 4, "damage": 18, "knockback": 100.0, "frames": preload("res://assets/art/traced/enemy_brute.tres"), "scene": preload("res://scenes/shielder.tscn")},
 	# Mortar: stands back and marks circles under the angel that land a moment later.
-	{"health": 3, "speed": 85.0, "radius": 18.0, "xp": 3, "damage": 12, "knockback": 160.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_brute.aseprite"), "scene": preload("res://scenes/mortar.tscn")},
+	{"health": 3, "speed": 85.0, "radius": 18.0, "xp": 3, "damage": 12, "knockback": 160.0, "frames": preload("res://assets/art/traced/enemy_brute.tres"), "scene": preload("res://scenes/mortar.tscn")},
 	# Sleeper: still until woken, then fast, pulsing a slowing ring.
-	{"health": 4, "speed": 95.0, "radius": 14.0, "xp": 3, "damage": 12, "knockback": 200.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_husk.aseprite"), "scene": preload("res://scenes/sleeper.tscn")},
+	{"health": 4, "speed": 95.0, "radius": 14.0, "xp": 3, "damage": 12, "knockback": 200.0, "frames": preload("res://assets/art/traced/enemy_husk.tres"), "scene": preload("res://scenes/sleeper.tscn")},
 	# Mirror: rushes a spear, shoots at a bow.
-	{"health": 3, "speed": 140.0, "radius": 12.0, "xp": 4, "damage": 12, "knockback": 240.0, "frames": preload("res://assets/art/placeholder/placeholder_enemy_imp.aseprite"), "scene": preload("res://scenes/mirror.tscn")},
+	{"health": 3, "speed": 140.0, "radius": 12.0, "xp": 4, "damage": 12, "knockback": 240.0, "frames": preload("res://assets/art/traced/enemy_imp.tres"), "scene": preload("res://scenes/mirror.tscn")},
 ]
 
 ## One sin per map (sin_index); the last entry is Satan. Stats and patterns are PLACEHOLDER.
@@ -172,7 +176,7 @@ const BOSSES: Array[Dictionary] = [
 	# Pride: phase 2 (half health) adds a guard stance that ends in a slam. Smarter tiers chain
 	# its charges (smarts 1+) and turn some aimed fans into air fans (smarts 2+).
 	{"name": "PRIDE", "health": 100, "speed": 95.0, "radius": 36.0, "interval": 2.4, "damage": 20,
-		"frames": preload("res://assets/art/placeholder/placeholder_boss_pride.aseprite"), "patterns": [Boss.Pattern.AIMED, Boss.Pattern.CHARGE],
+		"frames": preload("res://assets/art/traced/boss_pride.tres"), "patterns": [Boss.Pattern.AIMED, Boss.Pattern.CHARGE],
 		"phase_patterns": [[Boss.Pattern.AIMED, Boss.Pattern.CHARGE], [Boss.Pattern.AIMED, Boss.Pattern.CHARGE, Boss.Pattern.GUARD]],
 		"phase_combos": [{}, {Boss.Pattern.GUARD: [Boss.Pattern.SLAM]}],
 		"smart": {"chain_charges": 1, "air_fans": 2}},
@@ -180,7 +184,7 @@ const BOSSES: Array[Dictionary] = [
 	# violet rain falls around the angel; at a quarter its coin rings spiral. Smarter tiers add a
 	# coin wave to each volley (smarts 1+) and lead the rain (smarts 2+).
 	{"name": "GREED", "health": 130, "speed": 80.0, "radius": 38.0, "interval": 2.6, "damage": 20,
-		"frames": preload("res://assets/art/placeholder/placeholder_boss_greed.aseprite"), "patterns": [Boss.Pattern.COINS, Boss.Pattern.SUMMON],
+		"frames": preload("res://assets/art/traced/boss_greed.tres"), "patterns": [Boss.Pattern.COINS, Boss.Pattern.SUMMON],
 		"phase_thresholds": [0.6, 0.25],
 		"phase_patterns": [[Boss.Pattern.COINS, Boss.Pattern.SUMMON], [Boss.Pattern.COINS, Boss.Pattern.RAIN, Boss.Pattern.SUMMON], [Boss.Pattern.COINS, Boss.Pattern.RAIN]],
 		"phase_combos": [{}, {}, {Boss.Pattern.COINS: [Boss.Pattern.COINS, Boss.Pattern.COINS]}],
@@ -189,7 +193,7 @@ const BOSSES: Array[Dictionary] = [
 	# at once (a quicker lane). Smarter tiers blink twice in a row (smarts 1+) and summon flyers once
 	# past half health (smarts 2+).
 	{"name": "LUST", "health": 110, "speed": 140.0, "radius": 32.0, "interval": 2.0, "damage": 20,
-		"frames": preload("res://assets/art/placeholder/placeholder_boss_lust.aseprite"), "patterns": [Boss.Pattern.CHARGE, Boss.Pattern.KISSES],
+		"frames": preload("res://assets/art/traced/boss_lust.tres"), "patterns": [Boss.Pattern.CHARGE, Boss.Pattern.KISSES],
 		"phase_patterns": [[Boss.Pattern.CHARGE, Boss.Pattern.KISSES], [Boss.Pattern.CHARGE, Boss.Pattern.KISSES, Boss.Pattern.BLINK]],
 		"phase_combos": [{}, {Boss.Pattern.BLINK: [Boss.Pattern.CHARGE]}],
 		"chained_charge_windup": 0.5,
@@ -199,7 +203,7 @@ const BOSSES: Array[Dictionary] = [
 	# that copies its fans (only the real Envy has the name tag). Smarter tiers mirror quicker
 	# (smarts 1+), and raise two decoys and some air fans (smarts 2+).
 	{"name": "ENVY", "health": 165, "speed": 105.0, "radius": 36.0, "interval": 2.2, "damage": 20,
-		"frames": preload("res://assets/art/placeholder/placeholder_boss_envy.aseprite"), "patterns": [Boss.Pattern.MIRROR, Boss.Pattern.AIMED],
+		"frames": preload("res://assets/art/traced/boss_envy.tres"), "patterns": [Boss.Pattern.MIRROR, Boss.Pattern.AIMED],
 		"phase_thresholds": [0.6],
 		"phase_patterns": [[Boss.Pattern.MIRROR, Boss.Pattern.AIMED], [Boss.Pattern.MIRROR, Boss.Pattern.AIMED, Boss.Pattern.DECOY]],
 		"phase_combos": [{Boss.Pattern.SHOT: [Boss.Pattern.SHOT, Boss.Pattern.SHOT]}, {Boss.Pattern.SHOT: [Boss.Pattern.SHOT, Boss.Pattern.SHOT]}],
@@ -209,7 +213,7 @@ const BOSSES: Array[Dictionary] = [
 	# heals); at a fifth it summons splitters. Smarter tiers leap twice (smarts 1+) and leave bile
 	# longer (smarts 2+).
 	{"name": "GLUTTONY", "health": 220, "speed": 60.0, "radius": 54.0, "interval": 2.6, "damage": 20,
-		"frames": preload("res://assets/art/placeholder/placeholder_boss_gluttony.aseprite"), "patterns": [Boss.Pattern.LEAP, Boss.Pattern.VOMIT],
+		"frames": preload("res://assets/art/traced/boss_gluttony.tres"), "patterns": [Boss.Pattern.LEAP, Boss.Pattern.VOMIT],
 		"phase_thresholds": [0.5, 0.2],
 		"phase_patterns": [[Boss.Pattern.LEAP, Boss.Pattern.VOMIT], [Boss.Pattern.LEAP, Boss.Pattern.VOMIT, Boss.Pattern.DEVOUR],
 			[Boss.Pattern.LEAP, Boss.Pattern.VOMIT, Boss.Pattern.DEVOUR, Boss.Pattern.SUMMON]],
@@ -219,7 +223,7 @@ const BOSSES: Array[Dictionary] = [
 	# burst after each charge); at a fifth it adds shockwaves. Smarter tiers re-aim its second
 	# charge (smarts 1+) and let it summon bombers once enraged (smarts 2+).
 	{"name": "WRATH", "health": 200, "speed": 125.0, "radius": 40.0, "interval": 1.8, "damage": 20,
-		"frames": preload("res://assets/art/placeholder/placeholder_boss_wrath.aseprite"), "patterns": [Boss.Pattern.CHARGE, Boss.Pattern.AIMED],
+		"frames": preload("res://assets/art/traced/boss_wrath.tres"), "patterns": [Boss.Pattern.CHARGE, Boss.Pattern.AIMED],
 		"phase_thresholds": [0.5, 0.2],
 		"phase_patterns": [[Boss.Pattern.CHARGE, Boss.Pattern.AIMED], [Boss.Pattern.CHARGE], [Boss.Pattern.CHARGE, Boss.Pattern.SHOCKWAVE]],
 		"phase_combos": [{Boss.Pattern.CHARGE: [Boss.Pattern.CHARGE, Boss.Pattern.SLAM]},
@@ -232,7 +236,7 @@ const BOSSES: Array[Dictionary] = [
 	# as fast, charging, attacking far more often. Smarter tiers spread longer-lasting sludge
 	# (smarts 1+) and rain from the air right after a yawn (smarts 2+).
 	{"name": "SLOTH", "health": 240, "speed": 45.0, "radius": 46.0, "interval": 2.4, "damage": 20,
-		"frames": preload("res://assets/art/placeholder/placeholder_boss_sloth.aseprite"), "patterns": [Boss.Pattern.SNORE, Boss.Pattern.SLUDGE],
+		"frames": preload("res://assets/art/traced/boss_sloth.tres"), "patterns": [Boss.Pattern.SNORE, Boss.Pattern.SLUDGE],
 		"phase_thresholds": [0.65, 0.25],
 		"phase_patterns": [[Boss.Pattern.SNORE, Boss.Pattern.SLUDGE], [Boss.Pattern.SNORE, Boss.Pattern.SLUDGE, Boss.Pattern.YAWN],
 			[Boss.Pattern.CHARGE, Boss.Pattern.SNORE, Boss.Pattern.SLUDGE]],
@@ -245,7 +249,7 @@ const BOSSES: Array[Dictionary] = [
 	# and violet in turn) and summons the sins' creatures. Smarter tiers turn the beams between
 	# volleys (smarts 1+) and pair the sins' signatures back to back (smarts 2+).
 	{"name": "SATAN", "health": 520, "speed": 110.0, "radius": 50.0, "interval": 1.5, "damage": 20,
-		"frames": preload("res://assets/art/placeholder/placeholder_boss_satan.aseprite"), "patterns": [Boss.Pattern.AIMED, Boss.Pattern.RAIN],
+		"frames": preload("res://assets/art/traced/boss_satan.tres"), "patterns": [Boss.Pattern.AIMED, Boss.Pattern.RAIN],
 		"phase_thresholds": [0.66, 0.33],
 		"phase_patterns": [[Boss.Pattern.AIMED, Boss.Pattern.RAIN],
 			[Boss.Pattern.CHARGE, Boss.Pattern.COINS, Boss.Pattern.BLINK, Boss.Pattern.MIRROR, Boss.Pattern.LEAP, Boss.Pattern.GUARD, Boss.Pattern.YAWN],
@@ -391,6 +395,13 @@ const BASE_SPAWN_INTERVAL: float = 1.1
 const MIN_SPAWN_INTERVAL: float = 0.18
 const SPAWN_PRESSURE_GAIN: float = 0.35
 const MAX_SPAWN_BATCH: int = 12
+## PLACEHOLDER numbered horde waves: each wave spawns for WAVE_TIME seconds, followed by a
+## WAVE_BREAK_TIME rest with no new horde spawns (existing enemies, guards, and bosses stay).
+## Later waves tighten spawn interval and add to the batch on top of difficulty and tier scaling.
+const WAVE_TIME: float = 30.0
+const WAVE_BREAK_TIME: float = 6.0
+const WAVE_INTERVAL_STEP: float = 0.06
+const WAVE_BATCH_EVERY: int = 2
 ## Difficulty tiers, chosen per map on the pentagram (see Progress.max_tier). PLACEHOLDER
 ## values (Kimi's proposal, health growth softened so the 8-minute countdown stays reachable). "health"/"damage"/"speed" multiply the horde's base stats and the
 ## "*_scaling" ones multiply its per-minute gains; "spawn_interval" and "spawn_pressure" shape
@@ -437,6 +448,9 @@ const REALM_GREETINGS: Array[String] = [
 ## PLACEHOLDER countdown: seconds after landing to destroy every shrine, or the angel dies.
 @export_range(10.0, 3600.0, 10.0) var shrine_time: float = 480.0
 @export_range(10, 1000, 10) var max_enemies: int = 220
+## PLACEHOLDER wave pacing: seconds of active spawning per wave and rest between waves.
+@export_range(5.0, 120.0, 1.0) var wave_duration: float = WAVE_TIME
+@export_range(0.0, 30.0, 0.5) var wave_break_duration: float = WAVE_BREAK_TIME
 @export_range(0.0, 1.0, 0.005) var heart_drop_chance: float = 0.03
 @export_range(0.0, 1.0, 0.001) var item_drop_chance: float = 0.006
 ## PLACEHOLDER chance a horde enemy drops a feather gem (scaled by luck).
@@ -454,6 +468,13 @@ var spawn_left: float = 1.0
 ## Seconds until the next Horde Surge, and left in the current one (0 when none is running).
 @onready var surge_next: float = randf_range(105.0 if tier == 0 else SURGE_GAP_MIN, SURGE_GAP_MAX)
 var surge_left: float = 0.0
+## Current numbered horde wave (0 before waves start; 1+ once active).
+var wave: int = 0
+## True during the short break between waves (no new horde spawns, no Horde Surge).
+var in_wave_break: bool = false
+## Seconds remaining in the active wave, or in the break when in_wave_break is true.
+var wave_time_left: float = 0.0
+var wave_banner: WaveBanner
 ## This run's map modifier (set before it enters the tree; see Game.start_map).
 var scorched: bool = false
 var shrine_time_left: float = 0.0
@@ -511,6 +532,12 @@ var sfx_last_played: Dictionary[StringName, float] = {}
 var decor_props: Array[Array] = []
 var has_landed: bool = false
 var sparks: ImpactSparks
+var poofs: PoofBatch
+var active_pickups: Array[Pickup] = []
+var attracted_pickups: Array[Pickup] = []
+var pickup_scan_slice: int = 0
+var pickup_anim_accum: float = 0.0
+var pickup_anim_tick: int = 0
 
 @onready var geometry: StaticBody2D = $Geometry
 @onready var obstacles: Node2D = $Obstacles
@@ -546,9 +573,18 @@ func _ready() -> void:
 	sparks = ImpactSparks.new()
 	sparks.name = &"Sparks"
 	effects.add_child(sparks)
+	poofs = PoofBatch.new()
+	poofs.name = &"Poofs"
+	poofs.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
+	effects.add_child(poofs)
 	# Reused sound: the bow reuses the spear thrust sound.
 	player.arrow_fired.connect(play_sfx.bind(&"spear_thrust", 0.12).unbind(1))
 	hud.run = self
+	wave_banner = WaveBanner.new()
+	wave_banner.run = self
+	var hud_layer: Node = hud.get_parent()
+	hud_layer.add_child(wave_banner)
+	hud_layer.move_child(wave_banner, 0)
 	for index: int in range(SFX_VOICES):
 		var voice: AudioStreamPlayer = AudioStreamPlayer.new()
 		voice.bus = &"Master"
@@ -581,6 +617,8 @@ func _ready() -> void:
 		has_landed = true
 		_announce_modifier()
 		music.play()
+		if spawning_enabled:
+			_start_wave(1)
 
 
 func _announce_modifier() -> void:
@@ -613,6 +651,8 @@ func _on_player_landed() -> void:
 	play_sfx(&"holy_land", 0.0)
 	_spawn_poof(player.global_position + Vector2(0.0, 12.0))
 	music.play()
+	if spawning_enabled:
+		_start_wave(1)
 
 
 func play_sfx(sound: StringName, pitch_jitter: float = 0.08) -> void:
@@ -636,13 +676,71 @@ func play_sfx(sound: StringName, pitch_jitter: float = 0.08) -> void:
 
 ## Always drawn at PIXEL_SCALE so every art pixel matches; bigger bursts need bigger art.
 func _spawn_poof(at: Vector2) -> void:
-	var poof: AnimatedSprite2D = AnimatedSprite2D.new()
-	poof.sprite_frames = POOF_FRAMES
-	poof.position = at
-	poof.scale = Vector2(PIXEL_SCALE, PIXEL_SCALE)
-	poof.animation_finished.connect(poof.queue_free)
-	effects.add_child(poof)
-	poof.play(&"poof")
+	poofs.add(at)
+
+
+## Batches all active poof animations in one Node2D instead of allocating an AnimatedSprite2D each time.
+class PoofBatch extends Node2D:
+	const CAP: int = 96
+	var textures: Array[Texture2D] = []
+	var offsets: Array[Vector2] = []
+	var fps: float = 17.0
+	var duration: float = 0.3
+	var positions: PackedVector2Array = PackedVector2Array()
+	var ages: PackedFloat32Array = PackedFloat32Array()
+	var count: int = 0
+
+	func _init() -> void:
+		fps = POOF_FRAMES.get_animation_speed(&"poof")
+		var frame_count: int = POOF_FRAMES.get_frame_count(&"poof")
+		duration = float(frame_count) / maxf(fps, 1.0)
+		for index: int in range(frame_count):
+			var texture: Texture2D = POOF_FRAMES.get_frame_texture(&"poof", index)
+			textures.append(texture)
+			offsets.append(-texture.get_size() * 0.5)
+		positions.resize(CAP)
+		ages.resize(CAP)
+		set_process(false)
+
+	func add(at: Vector2) -> void:
+		var local_pos: Vector2 = at / PIXEL_SCALE
+		var slot: int = count
+		if count < CAP:
+			count += 1
+		else:
+			# Overwrite the oldest poof when capped.
+			var oldest: int = 0
+			var max_age: float = ages[0]
+			for index: int in range(1, count):
+				if ages[index] > max_age:
+					max_age = ages[index]
+					oldest = index
+			slot = oldest
+		positions[slot] = local_pos
+		ages[slot] = 0.0
+		set_process(true)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		var index: int = 0
+		while index < count:
+			var next_age: float = ages[index] + delta
+			if next_age >= duration:
+				count -= 1
+				positions[index] = positions[count]
+				ages[index] = ages[count]
+			else:
+				ages[index] = next_age
+				index += 1
+		if count == 0:
+			set_process(false)
+		queue_redraw()
+
+	func _draw() -> void:
+		var last: int = textures.size() - 1
+		for index: int in range(count):
+			var frame_index: int = mini(int(ages[index] * fps), last)
+			draw_texture(textures[frame_index], positions[index] + offsets[frame_index])
 
 
 ## PLACEHOLDER decoration: static, non-blocking props scattered with a fixed seed.
@@ -921,6 +1019,8 @@ func drop_evolution(at: Vector2) -> Pickup:
 
 
 func _physics_process(delta: float) -> void:
+	if not ended:
+		_step_pickups(delta)
 	if ended or not has_landed:
 		return
 	elapsed += delta
@@ -942,19 +1042,30 @@ func _physics_process(delta: float) -> void:
 	_update_shrine_heal(delta)
 	if not spawning_enabled:
 		return
-	spawn_left -= delta
-	elite_left -= delta
+	if wave == 0:
+		_start_wave(1)
+	if in_wave_break:
+		wave_time_left = maxf(0.0, wave_time_left - delta)
+		if wave_time_left <= 0.0:
+			_start_wave(wave + 1)
+		return
+	wave_time_left = maxf(0.0, wave_time_left - delta)
 	if surge_left > 0.0:
 		surge_left = maxf(0.0, surge_left - delta)
 		if surge_left == 0.0:
 			surge_next = randf_range(SURGE_GAP_MIN, SURGE_GAP_MAX)
-	else:
+	elif wave_time_left > 0.0:
 		surge_next -= delta
 		if surge_next <= 0.0:
 			surge_left = SURGE_TIME
 			# A line already showing (a relic find) keeps it; the title counts the surge down anyway.
 			if not hud.relic_label.visible:
 				hud.announce("HORDE SURGE", Hud.ALERT_TINT)
+	if wave_time_left <= 0.0 and surge_left <= 0.0:
+		_start_wave_break()
+		return
+	spawn_left -= delta
+	elite_left -= delta
 	var surging: bool = surge_left > 0.0
 	if spawn_left <= 0.0:
 		var interval: float = spawn_interval() * SIN_SPAWN_PACE[sin_index] * (SURGE_INTERVAL if surging else 1.0)
@@ -969,6 +1080,24 @@ func _physics_process(delta: float) -> void:
 				if elite_left <= 0.0 and not enemy is Sleeper and get_tree().get_nodes_in_group(&"elites").size() < ELITE_MAX:
 					_make_elite(enemy)
 					elite_left = randf_range(ELITE_GAP_MIN, ELITE_GAP_MAX)
+
+
+func _start_wave(next_wave: int) -> void:
+	wave = next_wave
+	in_wave_break = false
+	wave_time_left = wave_duration
+	if next_wave > 1:
+		spawn_left = 0.0
+	wave_started.emit(wave)
+
+
+func _start_wave_break() -> void:
+	if wave_break_duration <= 0.0:
+		_start_wave(wave + 1)
+		return
+	in_wave_break = true
+	wave_time_left = wave_break_duration
+	wave_break_started.emit(wave + 1, wave_break_duration)
 
 
 func _update_shrine_heal(delta: float) -> void:
@@ -1003,11 +1132,13 @@ func difficulty_tier() -> int:
 
 func spawn_interval() -> float:
 	var rules: Dictionary = TIERS[tier]
-	return maxf(MIN_SPAWN_INTERVAL, BASE_SPAWN_INTERVAL * rules["spawn_interval"] / (1.0 + difficulty() * SPAWN_PRESSURE_GAIN * rules["spawn_pressure"]))
+	var wave_scale: float = 1.0 + float(maxi(1, wave) - 1) * WAVE_INTERVAL_STEP
+	return maxf(MIN_SPAWN_INTERVAL, BASE_SPAWN_INTERVAL * rules["spawn_interval"] / ((1.0 + difficulty() * SPAWN_PRESSURE_GAIN * rules["spawn_pressure"]) * wave_scale))
 
 
 func spawn_batch() -> int:
-	return mini(MAX_SPAWN_BATCH, 1 + int(difficulty() / 1.5) + int(TIERS[tier]["batch"]))
+	var wave_bonus: int = (maxi(1, wave) - 1) / WAVE_BATCH_EVERY
+	return mini(MAX_SPAWN_BATCH, 1 + int(difficulty() / 1.5) + int(TIERS[tier]["batch"]) + wave_bonus)
 
 
 ## Feathers this run is worth: everything earned times the tier's reward.
@@ -1510,19 +1641,7 @@ func _on_boss_died(enemy: Enemy) -> void:
 	sin_boss_defeated = true
 	play_sfx(&"boss_death", 0.0)
 	_spawn_poof(at)
-	if sin_index == SATAN:
-		# The last fight: the world is saved at once.
-		_end_run(true)
-		return
-	exit_portal = PORTAL_SCENE.instantiate() as ExitPortal
-	exit_portal.position = _portal_position(at)
-	exit_portal.target = player
-	exit_portal.confirmed.connect(_end_run.bind(true), CONNECT_DEFERRED)
-	add_child(exit_portal)
-	spawn_pickup(Pickup.Kind.XP, at, enemy.xp_value)
-	spawn_pickup(Pickup.Kind.HEART, at + Vector2(-30.0, 20.0), 20)
-	spawn_pickup(Pickup.Kind.HEART, at + Vector2(30.0, 20.0), 20)
-	spawn_pickup(Pickup.Kind.ITEM, at + Vector2(0.0, -30.0), randi() % ITEMS.size())
+	_end_run(true)
 
 
 func spawn_pickup(kind: Pickup.Kind, at: Vector2, value: int) -> Pickup:
@@ -1534,9 +1653,109 @@ func spawn_pickup(kind: Pickup.Kind, at: Vector2, value: int) -> Pickup:
 		pickup.value = value
 	pickup.position = at
 	pickup.target = player
+	pickup.managed = true
 	pickup.collected.connect(_on_pickup_collected)
 	pickups.add_child(pickup)
+	active_pickups.append(pickup)
 	return pickup
+
+
+func _step_pickups(delta: float) -> void:
+	if (active_pickups.is_empty() and attracted_pickups.is_empty()) or not is_instance_valid(player) or player.is_dead:
+		return
+	var player_pos: Vector2 = player.global_position
+	var collect_r2: float = Pickup.COLLECT_RADIUS * Pickup.COLLECT_RADIUS
+	var pull_r2: float = player.pickup_radius * player.pickup_radius
+	var full_health: bool = player.health >= player.max_health
+	var pull_accel: float = 900.0 * delta
+	pickup_anim_accum += delta
+	var advance_anim: bool = pickup_anim_accum >= 0.125
+	if advance_anim:
+		pickup_anim_accum -= 0.125
+		pickup_anim_tick += 1
+	# Attracted pickups move every physics tick for smooth pull-in.
+	var ai: int = attracted_pickups.size() - 1
+	while ai >= 0:
+		var pickup: Pickup = attracted_pickups[ai]
+		if not is_instance_valid(pickup):
+			var last_a: int = attracted_pickups.size() - 1
+			if ai != last_a and is_instance_valid(attracted_pickups[last_a]):
+				attracted_pickups[ai] = attracted_pickups[last_a]
+			attracted_pickups.pop_back()
+			ai = mini(ai - 1, attracted_pickups.size() - 1)
+			continue
+		if advance_anim:
+			pickup.frame = (pickup.anim_phase + pickup_anim_tick) % pickup.anim_frames
+		if pickup.kind == Pickup.Kind.HEART and full_health:
+			ai -= 1
+			continue
+		var dx: float = player_pos.x - pickup.position.x
+		var dy: float = player_pos.y - pickup.position.y
+		var dist2: float = dx * dx + dy * dy
+		if dist2 <= collect_r2:
+			var last_a: int = attracted_pickups.size() - 1
+			if ai != last_a and is_instance_valid(attracted_pickups[last_a]):
+				attracted_pickups[ai] = attracted_pickups[last_a]
+			attracted_pickups.pop_back()
+			pickup.collected.emit(pickup)
+			pickup.queue_free()
+			ai = mini(ai - 1, attracted_pickups.size() - 1)
+			continue
+		var distance: float = sqrt(dist2)
+		pickup.pull_speed += pull_accel
+		if distance > 0.0001:
+			var step: float = minf(distance, pickup.pull_speed * delta) / distance
+			pickup.position = Vector2(pickup.position.x + dx * step, pickup.position.y + dy * step)
+		ai -= 1
+	# Resting pickups are scanned in 3 staggered slices (20 Hz) once a pile grows large.
+	var total: int = active_pickups.size()
+	if total == 0:
+		return
+	var start: int = 0
+	var stop: int = total
+	if total > 32 and not advance_anim:
+		var slice: int = pickup_scan_slice
+		pickup_scan_slice = (pickup_scan_slice + 1) % 3
+		start = (total * slice) / 3
+		stop = (total * (slice + 1)) / 3
+	var index: int = stop - 1
+	while index >= start:
+		if index >= active_pickups.size():
+			index = active_pickups.size() - 1
+			continue
+		var pickup: Pickup = active_pickups[index]
+		if not is_instance_valid(pickup):
+			var last: int = active_pickups.size() - 1
+			if index != last and is_instance_valid(active_pickups[last]):
+				active_pickups[index] = active_pickups[last]
+			active_pickups.pop_back()
+			index -= 1
+			continue
+		if advance_anim:
+			pickup.frame = (pickup.anim_phase + pickup_anim_tick) % pickup.anim_frames
+		if pickup.kind == Pickup.Kind.HEART and full_health:
+			index -= 1
+			continue
+		var dx: float = player_pos.x - pickup.position.x
+		var dy: float = player_pos.y - pickup.position.y
+		var dist2: float = dx * dx + dy * dy
+		if dist2 <= collect_r2:
+			var last: int = active_pickups.size() - 1
+			if index != last and is_instance_valid(active_pickups[last]):
+				active_pickups[index] = active_pickups[last]
+			active_pickups.pop_back()
+			pickup.collected.emit(pickup)
+			pickup.queue_free()
+			index -= 1
+			continue
+		if dist2 <= pull_r2 and (pickup.kind == Pickup.Kind.XP or pickup.kind == Pickup.Kind.HEART or pickup.kind == Pickup.Kind.FEATHER):
+			pickup.attracted = true
+			var last: int = active_pickups.size() - 1
+			if index != last and is_instance_valid(active_pickups[last]):
+				active_pickups[index] = active_pickups[last]
+			active_pickups.pop_back()
+			attracted_pickups.append(pickup)
+		index -= 1
 
 
 func _on_pickup_collected(pickup: Pickup) -> void:

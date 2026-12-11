@@ -1,0 +1,43 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/traced/spear_light.res" id="1_y8yu5"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gi0bb"]
+atlas = ExtResource("1_y8yu5")
+region = Rect2(1, 1, 48, 16)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0oynm"]
+atlas = ExtResource("1_y8yu5")
+region = Rect2(1, 1, 48, 16)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hv2ss"]
+atlas = ExtResource("1_y8yu5")
+region = Rect2(1, 1, 48, 16)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_k60m1"]
+atlas = ExtResource("1_y8yu5")
+region = Rect2(1, 1, 48, 16)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gi0bb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0oynm")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hv2ss")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_k60m1")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 13.0
+}]

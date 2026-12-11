@@ -28,7 +28,9 @@ func _physics_process(delta: float) -> void:
 	# A fallen angel ends the fight: no fuse burns on after it.
 	if health <= 0 or not is_instance_valid(target) or target.is_dead:
 		return
-	_tick_flash(delta)
+	_step_shared(delta)
+	if hit_flash > 0.0:
+		_tick_flash(delta)
 	var to_target: Vector2 = target.global_position - global_position
 	if fuse_left > 0.0:
 		fuse_left -= delta
@@ -39,9 +41,12 @@ func _physics_process(delta: float) -> void:
 			return
 	else:
 		velocity = to_target.normalized() * speed + knockback
+		if speed > 0.0 and (separation.x != 0.0 or separation.y != 0.0):
+			velocity += _clamped_separation()
 		if to_target.length() <= FUSE_RANGE + radius and not target.is_dead and not target.is_descending():
 			fuse_left = FUSE_TIME
-	knockback = knockback.move_toward(Vector2.ZERO, 1400.0 * delta)
+	if knockback.x != 0.0 or knockback.y != 0.0:
+		knockback = knockback.move_toward(Vector2.ZERO, 1400.0 * delta)
 	move_and_slide()
 	_face(to_target.x)
 

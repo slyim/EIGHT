@@ -3,8 +3,9 @@ extends RefCounted
 ## Player settings, saved apart from progress in user://settings.cfg: a graphics quality step
 ## that layers the look-development effects (each step adds to the one below), display options
 ## that trade smoothness for cost, and gameplay-feel options (damage numbers, screen shake,
-## and hit-stop). Invalid or missing values fall back to defaults. Applied to hub-launched runs
+## hit-stop, and auto-attack). Invalid or missing values fall back to defaults. Applied to hub-launched runs
 ## and the window; F6 runs and tests keep the scene defaults (which match HIGH, all feel on).
+## The browser build defaults to MEDIUM: WebGL 2 runs the same effects slower.
 
 ## Tests point this at their own file so they never touch the player's settings.
 static var path: String = "user://settings.cfg"
@@ -35,7 +36,10 @@ const BLOOM_WIDE: float = 0.10
 const CORE_WHITEN_ON: float = 0.55
 const SHADOW_SMOOTH: float = 4.0
 
-var quality: Quality = Quality.HIGH
+## The quality when none is saved.
+static var default_quality: Quality = Quality.MEDIUM if OS.has_feature("web") else Quality.HIGH
+
+var quality: Quality = default_quality
 var vsync: bool = true
 ## Index into FPS_CAPS.
 var fps_cap: int = 3
@@ -44,6 +48,8 @@ var damage_numbers: bool = true
 ## Index into SHAKE_SCALES.
 var shake: int = 2
 var hit_stop: bool = true
+## The current weapon attacks toward the aim as if attack were held.
+var auto_attack: bool = true
 ## Active locale code from LANGUAGES.
 var language: String = "en"
 ## Rebindable physical keys; mouse buttons and dash's Shift default are fixed.
@@ -57,7 +63,7 @@ static func load_saved() -> Settings:
 	if file.load(path) != OK:
 		settings.apply_controls()
 		return settings
-	var stored: Variant = file.get_value("graphics", "quality", Quality.HIGH)
+	var stored: Variant = file.get_value("graphics", "quality", default_quality)
 	if stored is int and stored >= 0 and stored < QUALITY_NAMES.size():
 		settings.quality = stored
 	stored = file.get_value("display", "vsync", true)
@@ -74,6 +80,8 @@ static func load_saved() -> Settings:
 		settings.shake = stored
 	stored = file.get_value("gameplay", "hit_stop", true)
 	settings.hit_stop = stored if stored is bool else true
+	stored = file.get_value("gameplay", "auto_attack", true)
+	settings.auto_attack = stored if stored is bool else true
 	stored = file.get_value("general", "language", "en")
 	settings.language = stored if stored is String and LANGUAGES.has(stored) else "en"
 	stored = file.get_value("controls", "attack_key", KEY_J)
@@ -93,6 +101,7 @@ func save() -> Error:
 	file.set_value("gameplay", "damage_numbers", damage_numbers)
 	file.set_value("gameplay", "shake", shake)
 	file.set_value("gameplay", "hit_stop", hit_stop)
+	file.set_value("gameplay", "auto_attack", auto_attack)
 	file.set_value("general", "language", language)
 	file.set_value("controls", "attack_key", attack_key)
 	file.set_value("controls", "dash_key", dash_key)
@@ -151,3 +160,4 @@ func apply_run(run: Run) -> void:
 	run.hud.damage_numbers_enabled = damage_numbers
 	run.player.shake_scale = SHAKE_SCALES[shake]
 	run.player.hit_stop_enabled = hit_stop
+	run.player.auto_attack = auto_attack

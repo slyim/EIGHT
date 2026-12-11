@@ -1,8 +1,8 @@
 class_name Progress
 extends RefCounted
 ## Saved campaign progress: which sins are sealed (their relics stand on the hub's pedestals),
-## whether Satan has fallen, the hardest difficulty tier beaten on each map, banked feathers,
-## and the shop's permanent upgrade ranks. A
+## whether Satan has fallen, the hardest difficulty tier beaten on each map, the difficulty tier
+## picked on the hub, banked feathers, and the shop's permanent upgrade ranks. A
 ## ConfigFile in user://; a missing or damaged file is a fresh start, and unknown or invalid
 ## values are ignored or clamped rather than trusted.
 
@@ -28,6 +28,8 @@ var satan_defeated: bool = false
 ## Map index (a BOSSES index; 7 is Satan) -> hardest tier beaten there (index into Run.TIERS).
 ## Missing means never beaten.
 var best: Dictionary = {}
+## The tier the hub's picker enters every map on (index into Run.TIERS, never above max_tier).
+var tier: int = 0
 var feathers: int = 0
 ## Upgrade id -> rank (0..its number of costs).
 var ranks: Dictionary = {}
@@ -54,6 +56,9 @@ static func load_saved() -> Progress:
 		# Any win beat at least the first tier, so a missing (version 1 save) or damaged tier
 		# on a won map counts as the first.
 		progress.best[map] = tier if tier is int and tier >= 0 and tier < Run.TIERS.size() else 0
+	# Saves from before the global picker have no tier: they start on Penance.
+	var picked: Variant = file.get_value("progress", "tier", 0)
+	progress.tier = clampi(picked, 0, progress.max_tier()) if picked is int else 0
 	var banked: Variant = file.get_value("progress", "feathers", 0)
 	progress.feathers = maxi(0, banked) if banked is int else 0
 	for upgrade: Dictionary in UPGRADES:
@@ -69,6 +74,7 @@ func save() -> Error:
 	file.set_value("progress", "version", 2)
 	file.set_value("progress", "sealed", sealed)
 	file.set_value("progress", "satan_defeated", satan_defeated)
+	file.set_value("progress", "tier", tier)
 	file.set_value("progress", "feathers", feathers)
 	for map: int in best:
 		file.set_value("best", str(map), best[map])
@@ -129,16 +135,13 @@ func record_win(map: int, tier: int = 0) -> void:
 		sealed.sort()
 
 
-## The hardest tier the pentagram offers for a map. Beating a sin on a tier opens the next one
-## for that sin; Satan offers up to the lowest tier beaten across all seven sins.
-func max_tier(map: int) -> int:
-	var top: int = Run.TIERS.size() - 1
-	if map == Run.SATAN:
-		var lowest: int = top
-		for sin: int in range(Run.SATAN):
-			lowest = mini(lowest, int(best.get(sin, 0)))
-		return lowest
-	return mini(int(best.get(map, -1)) + 1, top)
+## The hardest tier the pentagram offers, for every map alike: a tier opens once the tier below
+## it has been beaten on any map (Penance is always open).
+func max_tier() -> int:
+	var top: int = -1
+	for map: int in best:
+		top = maxi(top, int(best[map]))
+	return mini(top + 1, Run.TIERS.size() - 1)
 
 
 ## All seven relics are on their pedestals.

@@ -1,0 +1,35 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/traced/projectile_fire.res" id="1_ytfh7"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_si4fa"]
+atlas = ExtResource("1_ytfh7")
+region = Rect2(1, 1, 16, 16)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3sey3"]
+atlas = ExtResource("1_ytfh7")
+region = Rect2(19, 1, 16, 16)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_alj4y"]
+atlas = ExtResource("1_ytfh7")
+region = Rect2(1, 19, 16, 16)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_si4fa")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3sey3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_alj4y")
+}],
+"loop": 1,
+"name": &"fly",
+"speed": 13.0
+}]

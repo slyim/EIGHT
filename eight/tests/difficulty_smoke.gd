@@ -1,9 +1,10 @@
 extends SceneTree
-## Difficulty tiers and the boss foundation: version-1 saves migrate, beating a tier opens the
-## next for that sin, Satan offers the lowest tier beaten across the seven, tiers scale the horde,
+## Difficulty tiers and the boss foundation: version-1 and version-2 saves migrate, beating a
+## tier in any realm opens the next tier everywhere (Satan included), the picked tier is saved,
+## tiers scale the horde,
 ## bosses and guards (never the countdown) and multiply feathers; every boss attack winds up
 ## before it lands and is followed by a recovery, bosses wait while the angel is off screen, and
-## each health threshold speeds them up. The hub's tier picker enters a map on the chosen tier.
+## each health threshold speeds them up. The hub's one tier picker enters every map on its tier.
 ## Uses its own save file; native Godot only.
 
 const TEST_SAVE: String = "user://test_difficulty.cfg"
@@ -68,15 +69,40 @@ func _run() -> void:
 	file.save(TEST_SAVE)
 	var progress: Progress = Progress.load_saved()
 	_check(progress.best == {0: 0, 2: 0, Run.SATAN: 0}, "Version-1 wins must migrate to the first tier (got %s)." % progress.best)
-	_check(progress.max_tier(0) == 1 and progress.max_tier(1) == 0, "Beating a sin must open its next tier only (%d, %d)." % [progress.max_tier(0), progress.max_tier(1)])
+	_check(progress.max_tier() == 1 and progress.tier == 0, "Old wins must open the next tier; an old save starts on Penance (max %d, tier %d)." % [progress.max_tier(), progress.tier])
+	# The global rule: a tier opens once the tier below it is beaten in any realm.
+	var fresh: Progress = Progress.new()
+	_check(fresh.max_tier() == 0, "Only Penance is open before any win.")
+	fresh.record_win(3, 0)
+	_check(fresh.max_tier() == 1, "A Penance win in any realm must open Purgatory everywhere.")
+	fresh.record_win(5, 1)
+	_check(fresh.max_tier() == 2, "A Purgatory win in another realm must open Damnation (got %d)." % fresh.max_tier())
 	progress.record_win(0, 2)
 	progress.record_win(0, 1)
-	_check(progress.best[0] == 2 and progress.max_tier(0) == 3, "An easier win must not lower the best tier.")
+	_check(progress.best[0] == 2 and progress.max_tier() == 3, "An easier win must not lower the best tier.")
 	progress.record_win(0, 3)
-	_check(progress.max_tier(0) == Run.TIERS.size() - 1, "The hardest tier is the last one offered.")
+	_check(progress.max_tier() == Run.TIERS.size() - 1, "The hardest tier is the last one offered.")
+	progress.tier = 2
 	_check(progress.save() == OK, "The save must write.")
 	var loaded: Progress = Progress.load_saved()
-	_check(loaded.best == progress.best and loaded.sealed == [0, 2], "Tiers must round-trip (got %s)." % loaded.best)
+	_check(loaded.best == progress.best and loaded.sealed == [0, 2] and loaded.tier == 2, "Tiers and the picked tier must round-trip (got %s, %d)." % [loaded.best, loaded.tier])
+	# A version-2 save (per-map bests, no picked tier) keeps its bests and starts on Penance.
+	file = ConfigFile.new()
+	file.set_value("progress", "version", 2)
+	file.set_value("progress", "sealed", [1])
+	file.set_value("best", "1", 2)
+	file.save(TEST_SAVE)
+	loaded = Progress.load_saved()
+	_check(loaded.best == {1: 2} and loaded.max_tier() == 3 and loaded.tier == 0, "A version-2 save must keep its bests (got %s, max %d, tier %d)." % [loaded.best, loaded.max_tier(), loaded.tier])
+	# A damaged picked tier is Penance; one above the open tiers is clamped down.
+	file.set_value("progress", "tier", "abyss")
+	file.save(TEST_SAVE)
+	_check(Progress.load_saved().tier == 0, "A damaged picked tier must be Penance.")
+	file.set_value("best", "1", 0)
+	file.set_value("progress", "tier", 3)
+	file.save(TEST_SAVE)
+	_check(Progress.load_saved().tier == 1, "A picked tier above the open tiers must be clamped (got %d)." % Progress.load_saved().tier)
+	progress.save()
 	# Damaged tier values are ignored.
 	file = ConfigFile.new()
 	file.load(TEST_SAVE)
@@ -93,14 +119,13 @@ func _run() -> void:
 	file.save(TEST_SAVE)
 	loaded = Progress.load_saved()
 	_check(not loaded.best.has(4) and not loaded.best.has(Run.SATAN) and loaded.best.get(2, -1) == 0, "Only won maps keep a tier (got %s)." % loaded.best)
-	# Satan offers the lowest tier beaten across all seven.
+	# Satan unlocks only with all seven sins sealed; his tier is the same global pick.
 	var seven: Progress = Progress.new()
-	for sin: int in range(Run.SATAN):
+	for sin: int in range(Run.SATAN - 1):
 		seven.record_win(sin, 2)
-	seven.record_win(4, 3)
-	_check(seven.satan_unlocked() and seven.max_tier(Run.SATAN) == 2, "Satan must offer the lowest tier beaten across the seven (got %d)." % seven.max_tier(Run.SATAN))
-	seven.best[6] = 0
-	_check(seven.max_tier(Run.SATAN) == 0, "One sin beaten only on the first tier keeps Satan there.")
+	_check(not seven.satan_unlocked() and seven.max_tier() == 3, "Six sins must keep Satan locked even with higher tiers open.")
+	seven.record_win(6, 0)
+	_check(seven.satan_unlocked() and seven.max_tier() == 3, "Seven sins must unlock Satan; one easy sin must not hold the tiers back.")
 
 	# 2. Tiers scale the horde, bosses, and guards, and feathers, never the countdown.
 	var easy: Run = _new_run(0)
@@ -267,52 +292,49 @@ func _run() -> void:
 	run.queue_free()
 	await _ticks(2)
 
-	# 4. The hub's tier picker: hidden with one open tier, then enters on the chosen tier.
+	# 4. The hub's one tier picker: every node follows it, it is saved, and maps enter on it.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	change_scene_to_file(Game.HUB_SCENE)
 	_check(await _scene_becomes(Hub), "The hub must open.")
 	var hub: Hub = current_scene as Hub
 	await _ticks(2)
-	_check(not (hub.tier_arrows[0][0] as Button).visible, "A fresh sin must show no picker.")
+	var down: Button = hub.tier_down
+	var up: Button = hub.tier_up
+	_check(hub.tier_label.text == "PENANCE" and down.disabled and up.disabled, "A fresh save must pick Penance with no other tier open.")
 	_check(hub.sin_buttons[0].text.contains("PENANCE") and hub.sin_buttons[0].text.contains("ENTER"), "A fresh sin shows its tier (%s)." % hub.sin_buttons[0].text)
 	hub.progress.record_win(0, 0)
 	hub._refresh()
 	await _ticks(1)
-	var down: Button = hub.tier_arrows[0][0]
-	var up: Button = hub.tier_arrows[0][1]
-	_check(down.visible and hub.tier_for(0) == 1 and up.disabled and not down.disabled, "A beaten sin must offer its next tier first.")
-	_check(hub.sin_buttons[0].text.contains("PURGATORY") and hub.sin_buttons[0].text.contains("BEST PENANCE"), "The node shows the chosen tier and its best (%s)." % hub.sin_buttons[0].text)
-	_check(up.size.x <= Hub.ARROW_SIZE.x, "Tier arrows must keep their narrow width (%s)." % up.size)
-	var all: Array[Control] = []
-	for index: int in range(Run.SATAN):
-		all.append(hub.sin_buttons[index])
-		all.append(hub.tier_arrows[index][0])
-		all.append(hub.tier_arrows[index][1])
-	all.append(hub.satan_button)
-	for index: int in range(all.size()):
-		for other: int in range(index + 1, all.size()):
-			_check(not all[index].get_global_rect().intersects(all[other].get_global_rect()), "%s and %s must not overlap." % [all[index].name, all[other].name])
-	down.pressed.emit()
-	_check(hub.tier_for(0) == 0 and down.disabled, "The picker must step down to Penance.")
-	# Shift with the node's key cycles its tier from the keyboard, wrapping.
-	for expected: int in [1, 0, 1]:
-		var shifted: InputEventKey = InputEventKey.new()
-		shifted.physical_keycode = KEY_6 # Pride sits sixth on the ring.
-		shifted.shift_pressed = true
-		shifted.pressed = true
-		Input.parse_input_event(shifted)
-		await _ticks(1)
-		shifted = shifted.duplicate()
-		shifted.pressed = false
-		Input.parse_input_event(shifted)
-		await _ticks(1)
-		_check(current_scene == hub and hub.tier_for(0) == expected, "Shift+6 must cycle Pride's tier (got %d)." % hub.tier_for(0))
-	hub.step_tier(0, -1)
+	_check(hub.progress.tier == 0 and down.disabled and not up.disabled, "A Penance win must open Purgatory without moving the pick.")
 	up.pressed.emit()
-	hub.sin_buttons[0].pressed.emit()
+	_check(hub.progress.tier == 1 and up.disabled and not down.disabled and hub.tier_label.text == "PURGATORY", "> must pick Purgatory.")
+	_check(Progress.load_saved().tier == 1, "The pick must be saved at once.")
+	for index: int in range(Run.SATAN):
+		_check(hub.sin_buttons[index].text.contains("PURGATORY"), "Every sin must follow the one picker (%s)." % hub.sin_buttons[index].text)
+	_check(hub.sin_buttons[0].text.contains("BEST PENANCE") and not hub.sin_buttons[3].text.contains("BEST"), "BEST stays per realm.")
+	var picker: Rect2 = (hub.get_node(^"Difficulty") as Control).get_global_rect()
+	_check(hub.get_global_rect().encloses(picker), "The picker must be on screen (%s)." % picker)
+	var others: Array[Control] = [hub.satan_button, hub.get_node(^"Header") as Control, hub.get_node(^"Guide") as Control, hub.get_node(^"About") as Control, hub.get_node(^"Rider") as Control]
+	others.append_array(hub.sin_buttons)
+	for other: Control in others:
+		_check(not picker.intersects(other.get_global_rect()), "The picker and %s must not overlap." % other.name)
+	# D cycles the open tiers from the keyboard, wrapping.
+	for expected: int in [0, 1, 0]:
+		var key: InputEventKey = InputEventKey.new()
+		key.physical_keycode = KEY_D
+		key.pressed = true
+		Input.parse_input_event(key)
+		await _ticks(1)
+		key = key.duplicate()
+		key.pressed = false
+		Input.parse_input_event(key)
+		await _ticks(1)
+		_check(current_scene == hub and hub.progress.tier == expected, "D must cycle the tier (got %d)." % hub.progress.tier)
+	up.pressed.emit()
+	# A sin never beaten enters on the global tier too.
+	hub.sin_buttons[3].pressed.emit()
 	_check(await _scene_becomes(Game), "The sin must open.")
-	_check((current_scene as Game).run.tier == 1 and (current_scene as Game).run.guards[0].smarts == 1, "The map must run on the chosen tier.")
-	Hub.picked.clear()
+	_check((current_scene as Game).run.tier == 1 and (current_scene as Game).run.sin_index == 3 and (current_scene as Game).run.guards[0].smarts == 1, "The map must run on the picked tier.")
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	print("difficulty_smoke: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))

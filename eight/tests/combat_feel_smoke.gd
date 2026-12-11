@@ -69,7 +69,8 @@ func _run() -> void:
 	await _ticks(10)
 	_check(run.sparks.sparks.is_empty(), "Sparks must fade quickly.")
 
-	# 2. Bosses cannot be pushed; they shudder a pixel while flashing.
+	# 2. Bosses cannot be pushed; they shudder a pixel sideways while flashing (offset.x; the
+	# squash and stretch pivots through offset.y).
 	var boss: Boss = run._make_boss()
 	boss.speed = 0.0
 	boss.attack_left = 999.0
@@ -80,9 +81,9 @@ func _run() -> void:
 	boss.take_hit(1)
 	for tick: int in range(4):
 		await _ticks(1)
-		shuddered = shuddered or boss.sprite.offset != Vector2.ZERO
+		shuddered = shuddered or boss.sprite.offset.x != 0.0
 	await _ticks(6)
-	_check(boss.knockback.is_zero_approx() and shuddered and boss.sprite.offset == Vector2.ZERO, "A boss must shudder in place, then settle.")
+	_check(boss.knockback.is_zero_approx() and shuddered and boss.sprite.offset.x == 0.0, "A boss must shudder in place, then settle.")
 	boss.queue_free()
 
 	# 3. The spear finisher reports heavy hits.

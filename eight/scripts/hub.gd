@@ -1,16 +1,14 @@
 class_name Hub
 extends Control
 ## The pentagram: the game's main menu. The seven sins sit evenly on the outer ring; entering
-## one opens its map. Each sealed sin's relic glows on its pedestal and a gold chord joins it to
-## the center, where Satan waits until all seven relics are in place. Each node has a difficulty
-## picker (< >) showing its chosen tier and the hardest tier beaten (BEST). Vector UI drawn by
-## Godot from the shared theme; the pentagram geometry is code-drawn, not art.
+## one opens its map. Each sealed sin's relic glows on its pedestal and a white chord joins it to
+## the center, where Satan waits until all seven relics are in place. One difficulty picker (< >,
+## or D) sets the tier for every map; each node shows that tier and its hardest tier beaten
+## (BEST). Vector UI drawn by Godot from the shared theme; the pentagram geometry is code-drawn,
+## not art.
 
 ## Set by Game when a map is won, so the hub can play the sealing shockwave once.
 static var just_sealed: int = -1
-## The tier chosen per map this session (map index -> tier); unpicked maps offer their hardest
-## open tier, so beating a tier moves the node on to the next.
-static var picked: Dictionary = {}
 
 const NUMERALS: Array[String] = ["I", "II", "III", "IV", "V", "VI", "VII"]
 ## Ring order, slot by slot (I at the top, then clockwise): the owner puts Wrath (Kerberos) first
@@ -19,18 +17,15 @@ const RING_ORDER: Array[int] = [5, 1, 2, 3, 4, 0, 6]
 ## Ring radius in UI units (the UI scales with the window).
 const RING_RADIUS: float = 232.0
 const PEDESTAL_INSET: float = 78.0
-const GOLD: Color = Color(0.902, 0.886, 0.6196, 1.0)
-const PLUM: Color = Color(0.4314, 0.2471, 0.3725, 1.0)
-const CRIMSON: Color = Color(0.85, 0.32, 0.3, 1.0)
-const STONE: Color = Color(0.2275, 0.1294, 0.251, 1.0)
-const ARROW_SIZE: Vector2 = Vector2(22.0, 44.0)
-const ARROW_GAP: float = 3.0
+## Thin white lines on black, blood crimson once Satan can be summoned.
+const WHITE: Color = Color(0.965, 0.949, 0.957, 1.0)
+const DIM: Color = Color(0.965, 0.949, 0.957, 0.28)
+const CRIMSON: Color = Color(0.702, 0.078, 0.173, 1.0)
+const STONE: Color = Color(0.11, 0.0784, 0.098, 1.0)
 
 var progress: Progress
 var sin_buttons: Array[Button] = []
 var satan_button: Button
-## Per map (sins then Satan): [lower tier, higher tier] buttons.
-var tier_arrows: Array[Array] = []
 ## 0..1 while the sealing shockwave expands from the newly sealed sin.
 var seal_wave: float = 0.0:
 	set(value):
@@ -41,9 +36,12 @@ var preview_map: int = -1
 var portrait_tween: Tween
 
 @onready var pentagram: Control = $Pentagram
+@onready var tier_down: Button = $Difficulty/Box/Row/Down
+@onready var tier_up: Button = $Difficulty/Box/Row/Up
+@onready var tier_label: Label = $Difficulty/Box/Row/Tier
 
 
-const FEATHER_ART: SpriteFrames = preload("res://assets/art/placeholder/placeholder_pickup_feather.aseprite")
+const FEATHER_ART: SpriteFrames = preload("res://assets/art/traced/ui_feather.tres")
 
 
 func _ready() -> void:
@@ -54,6 +52,7 @@ func _ready() -> void:
 	progress = Progress.load_saved()
 	($Feathers as Label).auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	($Version as Label).auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	tier_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	# 16 px art at 32 UI units: two units per art pixel, the same pixel size as the world.
 	($FeatherIcon as TextureRect).texture = FEATHER_ART.get_frame_texture(&"idle", 0)
 	GlassArt.dress($Rider/Angel)
@@ -85,20 +84,8 @@ func _ready() -> void:
 	satan_button.mouse_exited.connect(preview_exited.bind(Run.SATAN))
 	satan_button.focus_exited.connect(preview_exited.bind(Run.SATAN))
 	add_child(satan_button)
-	for map: int in range(Run.SATAN + 1):
-		var pair: Array[Button] = []
-		for step: int in [-1, 1]:
-			var arrow: Button = Button.new()
-			arrow.name = "Tier%s%d" % ["Down" if step < 0 else "Up", map + 1]
-			arrow.text = "<" if step < 0 else ">"
-			arrow.focus_mode = Control.FOCUS_NONE
-			arrow.theme_type_variation = &"ArrowButton"
-			arrow.custom_minimum_size = ARROW_SIZE
-			arrow.add_theme_font_size_override(&"font_size", 18)
-			arrow.pressed.connect(step_tier.bind(map, step))
-			add_child(arrow)
-			pair.append(arrow)
-		tier_arrows.append(pair)
+	tier_down.pressed.connect(step_tier.bind(-1))
+	tier_up.pressed.connect(step_tier.bind(1))
 	($Guide as Button).pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/how_to_play.tscn"))
 	($Quit as Button).pressed.connect(get_tree().quit)
 	($Shop as Button).pressed.connect(open_shop)
@@ -135,21 +122,23 @@ func _on_size_changed() -> void:
 		get_window().content_scale_factor = ui
 
 
-## The tier a map's node will enter on.
-func tier_for(map: int) -> int:
-	return clampi(int(picked.get(map, progress.max_tier(map))), 0, progress.max_tier(map))
-
-
-func step_tier(map: int, step: int) -> void:
-	picked[map] = clampi(tier_for(map) + step, 0, progress.max_tier(map))
-	_refresh()
+## Moves the one picker that sets every map's tier, within the open tiers, and saves it.
+func step_tier(step: int) -> void:
+	_pick(clampi(progress.tier + step, 0, progress.max_tier()))
 
 
 ## Keyboard: the next open tier, wrapping back to the first.
-func cycle_tier(map: int) -> void:
-	if map == Run.SATAN and not progress.satan_unlocked():
+func cycle_tier() -> void:
+	_pick((progress.tier + 1) % (progress.max_tier() + 1))
+
+
+func _pick(tier: int) -> void:
+	if tier == progress.tier:
 		return
-	picked[map] = (tier_for(map) + 1) % (progress.max_tier(map) + 1)
+	progress.tier = tier
+	var error: Error = progress.save()
+	if error != OK:
+		push_error("Could not save the difficulty tier (error %d)." % error)
 	_refresh()
 
 
@@ -162,23 +151,19 @@ func _refresh() -> void:
 	($Version as Label).text = tr("ALPHA  v%s") % ProjectSettings.get_setting(&"application/config/version", "0.1")
 	for index: int in range(sin_buttons.size()):
 		var beaten: String = tr("BEST %s") % _tier_name(progress.best[index]) if progress.best.has(index) else tr("ENTER  [%d]") % (RING_ORDER.find(index) + 1)
-		sin_buttons[index].text = "%s  %s\n%s\n%s" % [NUMERALS[RING_ORDER.find(index)], tr(Run.BOSSES[index]["name"]), _tier_name(tier_for(index)), beaten]
+		sin_buttons[index].text = "%s  %s\n%s\n%s" % [NUMERALS[RING_ORDER.find(index)], tr(Run.BOSSES[index]["name"]), _tier_name(progress.tier), beaten]
 	var relics: int = progress.sealed.size()
 	satan_button.disabled = not progress.satan_unlocked()
-	var tier_line: String = _tier_name(tier_for(Run.SATAN))
+	var tier_line: String = _tier_name(progress.tier)
 	if progress.satan_defeated:
 		satan_button.text = tr("SATAN HAS FALLEN\n%s  ·  BEST %s\nSUMMON AGAIN  [S]") % [tier_line, _tier_name(progress.best.get(Run.SATAN, 0))]
 	elif progress.satan_unlocked():
 		satan_button.text = tr("SUMMON SATAN\n%s\n[S]") % tier_line
 	else:
 		satan_button.text = tr("SATAN\n%d / %d RELICS") % [relics, Run.SATAN]
-	# A map with only one open tier shows no picker.
-	for map: int in range(tier_arrows.size()):
-		var open: bool = progress.max_tier(map) > 0 and (map != Run.SATAN or progress.satan_unlocked())
-		(tier_arrows[map][0] as Button).visible = open
-		(tier_arrows[map][1] as Button).visible = open
-		(tier_arrows[map][0] as Button).disabled = tier_for(map) == 0
-		(tier_arrows[map][1] as Button).disabled = tier_for(map) == progress.max_tier(map)
+	tier_label.text = _tier_name(progress.tier)
+	tier_down.disabled = progress.tier == 0
+	tier_up.disabled = progress.tier >= progress.max_tier()
 	_layout()
 
 
@@ -200,14 +185,6 @@ func _layout() -> void:
 	satan_button.size = satan_button.get_combined_minimum_size()
 	satan_button.position = (ring_center() - satan_button.size * 0.5).round()
 	satan_button.pivot_offset = satan_button.size * 0.5
-	# Each node's tier arrows sit at its sides.
-	for map: int in range(tier_arrows.size()):
-		var node: Button = sin_buttons[map] if map < sin_buttons.size() else satan_button
-		var middle: float = node.position.y + (node.size.y - ARROW_SIZE.y) * 0.5
-		(tier_arrows[map][0] as Button).position = Vector2(node.position.x - ARROW_SIZE.x - ARROW_GAP, middle).round()
-		(tier_arrows[map][1] as Button).position = Vector2(node.position.x + node.size.x + ARROW_GAP, middle).round()
-		(tier_arrows[map][0] as Button).size = ARROW_SIZE
-		(tier_arrows[map][1] as Button).size = ARROW_SIZE
 	pentagram.queue_redraw()
 
 
@@ -261,10 +238,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var index: int = key.physical_keycode - KEY_1
-	# Shift with a node's key cycles its tier instead of entering it.
-	if key.shift_pressed and (index >= 0 and index < Run.SATAN or key.physical_keycode == KEY_S):
+	if key.physical_keycode == KEY_D:
 		get_viewport().set_input_as_handled()
-		cycle_tier(RING_ORDER[index] if key.physical_keycode != KEY_S else Run.SATAN)
+		cycle_tier()
 	elif index >= 0 and index < Run.SATAN:
 		get_viewport().set_input_as_handled()
 		enter_sin(RING_ORDER[index])
@@ -296,13 +272,13 @@ func open_shop() -> void:
 
 
 func enter_sin(index: int) -> void:
-	Game.start_map(get_tree(), index, tier_for(index), randf() < Run.SCORCHED_CHANCE)
+	Game.start_map(get_tree(), index, progress.tier, randf() < Run.SCORCHED_CHANCE)
 
 
 ## Only with all seven relics on their pedestals.
 func summon_satan() -> void:
 	if progress.satan_unlocked():
-		Game.start_map(get_tree(), Run.SATAN, tier_for(Run.SATAN), randf() < Run.SCORCHED_CHANCE)
+		Game.start_map(get_tree(), Run.SATAN, progress.tier, randf() < Run.SCORCHED_CHANCE)
 
 
 func _pop_in(control: Control, delay: float) -> void:
@@ -311,23 +287,23 @@ func _pop_in(control: Control, delay: float) -> void:
 
 ## A line with a soft glow: wide faint strokes under a crisp one.
 func _glow_line(from: Vector2, to: Vector2, color: Color, width: float) -> void:
-	pentagram.draw_line(from, to, Color(color, 0.12), width + 10.0, true)
-	pentagram.draw_line(from, to, Color(color, 0.25), width + 4.0, true)
+	pentagram.draw_line(from, to, Color(color, color.a * 0.15), width + 8.0, true)
+	pentagram.draw_line(from, to, Color(color, color.a * 0.3), width + 3.0, true)
 	pentagram.draw_line(from, to, color, width, true)
 
 
 func _draw_pentagram() -> void:
 	var center: Vector2 = ring_center()
-	# Outer circle, with a glow.
-	pentagram.draw_arc(center, RING_RADIUS, 0.0, TAU, 160, Color(PLUM, 0.2), 12.0, true)
-	pentagram.draw_arc(center, RING_RADIUS, 0.0, TAU, 160, PLUM, 2.0, true)
+	# Outer circle: a thin white line with a faint glow.
+	pentagram.draw_arc(center, RING_RADIUS, 0.0, TAU, 160, Color(WHITE, 0.04), 8.0, true)
+	pentagram.draw_arc(center, RING_RADIUS, 0.0, TAU, 160, DIM, 1.0, true)
 	# The pentagram inside it: every second point of five.
 	var star_radius: float = RING_RADIUS - PEDESTAL_INSET - 34.0
 	for index: int in range(5):
 		var from: Vector2 = center + Vector2.from_angle(-PI * 0.5 + TAU * index / 5.0) * star_radius
 		var to: Vector2 = center + Vector2.from_angle(-PI * 0.5 + TAU * (index + 2) / 5.0) * star_radius
-		_glow_line(from, to, CRIMSON if progress.satan_unlocked() else PLUM, 2.0)
-	pentagram.draw_arc(center, star_radius, 0.0, TAU, 120, Color(PLUM, 0.6), 1.5, true)
+		_glow_line(from, to, CRIMSON if progress.satan_unlocked() else DIM, 1.0)
+	pentagram.draw_arc(center, star_radius, 0.0, TAU, 120, Color(WHITE, 0.16), 1.0, true)
 	# Pedestals between each sin and the center; a sealed sin's relic glows on it with a chord
 	# to Satan. Sealed pedestals are also marked by shape (a relic), not only by color.
 	for index: int in range(Run.SATAN):
@@ -335,11 +311,11 @@ func _draw_pentagram() -> void:
 		pentagram.draw_rect(Rect2(at + Vector2(-16.0, 6.0), Vector2(32.0, 10.0)), STONE)
 		pentagram.draw_rect(Rect2(at + Vector2(-10.0, 0.0), Vector2(20.0, 8.0)), STONE.lightened(0.15))
 		if progress.sealed.has(index):
-			_glow_line(at, center, Color(GOLD, 0.55), 1.5)
+			_glow_line(at, center, Color(WHITE, 0.5), 1.0)
 			var relic: PackedVector2Array = [at + Vector2(0.0, -22.0), at + Vector2(9.0, -10.0), at + Vector2(0.0, 2.0), at + Vector2(-9.0, -10.0)]
-			pentagram.draw_circle(at + Vector2(0.0, -10.0), 18.0, Color(GOLD, 0.15))
-			pentagram.draw_colored_polygon(relic, GOLD)
+			pentagram.draw_circle(at + Vector2(0.0, -10.0), 16.0, Color(WHITE, 0.08))
+			pentagram.draw_colored_polygon(relic, WHITE)
 	# The sealing shockwave from the newly sealed sin.
 	if sealed_now >= 0 and seal_wave > 0.0 and seal_wave < 1.0:
 		var origin: Vector2 = sin_point(sealed_now, RING_RADIUS - PEDESTAL_INSET)
-		pentagram.draw_arc(origin, 20.0 + 260.0 * seal_wave, 0.0, TAU, 96, Color(GOLD, 1.0 - seal_wave), 3.0, true)
+		pentagram.draw_arc(origin, 20.0 + 260.0 * seal_wave, 0.0, TAU, 96, Color(WHITE, 1.0 - seal_wave), 2.0, true)

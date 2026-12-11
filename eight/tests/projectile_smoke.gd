@@ -152,8 +152,9 @@ func _run() -> void:
 	_check(absf(spawned.global_rotation) < 0.001, "Projectile art must face its world-space velocity under a rotated parent.")
 	var expected_spawn: Vector2 = boss.global_position + Vector2.RIGHT * boss.radius
 	_check(spawned.global_position.distance_to(expected_spawn) < 0.5, "Projectile must spawn at boss global_position + direction * radius even under transformed parent (got %s, expected %s)." % [spawned.global_position, expected_spawn])
+	_check(spawned.damage == boss.shot_damage and boss.shot_damage > 0, "Boss projectile must carry the boss's shot_damage (got %d vs %d)." % [spawned.damage, boss.shot_damage])
 	await _wait_ticks(45)
-	_check(player.health == player.max_health - 12, "Boss projectile under transformed parent must travel in world space and hit the player.")
+	_check(player.health == player.max_health - boss.shot_damage, "Boss projectile under transformed parent must travel in world space and hit the player.")
 	_check(not is_instance_valid(spawned), "Boss projectile must free itself after hitting player under transformed parent.")
 
 	boss.queue_free()

@@ -87,8 +87,28 @@ func _run() -> void:
 	_check(player.global_position.distance_to(start) > 10.0, "A live dash must move at dash speed.")
 	_check(player.is_invulnerable() and not player.take_damage(1), "A live dash must block damage.")
 
+	# Auto-attack: off (the scene default) the weapons wait for input; on, the spear and bow run
+	# their combos toward the aim with no input at all.
+	await _wait_ticks(30)
+	attacks.clear()
+	var arrows: Array[int] = []
+	player.arrow_fired.connect(func(step: int) -> void: arrows.append(step))
+	await _wait_ticks(60)
+	_check(attacks.is_empty(), "With auto-attack off the spear must wait for input.")
+	player.auto_attack = true
+	await _wait_ticks(90)
+	_check(attacks.size() >= 3 and attacks.slice(0, 3) == [0, 1, 2], "Auto-attack must run the spear combo with no input (got %s)." % [attacks])
+	player.auto_attack = false
+	await _wait_ticks(60)
+	player.switch_weapon()
+	await _wait_ticks(60)
+	_check(arrows.is_empty(), "With auto-attack off the bow must wait for input.")
+	player.auto_attack = true
+	await _wait_ticks(120)
+	_check(arrows.size() >= 3 and arrows.slice(0, 3) == [0, 1, 2], "Auto-attack must run the bow combo with no input (got %s)." % [arrows])
+
 	player.queue_free()
 	await _wait_ticks(2)
 	if failures == 0:
-		print("PASS: holding Space flies independently, J and LMB attack, dash movement and protection expire together.")
+		print("PASS: holding Space flies independently, J and LMB attack, dash movement and protection expire together, auto-attack on/off.")
 	quit(1 if failures > 0 else 0)

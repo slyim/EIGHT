@@ -26,7 +26,7 @@ const SHRINE_LIFT: float = 72.0
 const SHRINE_GLOW: Color = Color(2.4, 0.35, 0.3, 1.0)
 const SHRINE_LIGHT: Color = Color(1.0, 0.25, 0.2, 0.55)
 const SHRINE_LIGHT_RADIUS: float = 220.0
-const PILLAR_FRAMES: SpriteFrames = preload("res://assets/art/placeholder/placeholder_env_pillar.aseprite")
+const PILLAR_FRAMES: SpriteFrames = preload("res://assets/art/traced/env_pillar.tres")
 const STRUCTURE_ART_RECT: Rect2 = Rect2(-52.0, -52.0, 104.0, 112.0)
 ## Seconds of shake after a blow; the flash covers the first FLASH_TIME of it.
 const SHAKE_TIME: float = 0.16

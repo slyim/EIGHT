@@ -35,10 +35,15 @@ const BUBBLE_DISTANCES: Array[float] = [0.28, 0.68, 0.48, 0.78, 0.38]
 ## the death tint stay untouched.
 const BURN_FLASH_COLOR: Color = Color(1.7, 0.75, 0.4)
 const BURN_FLASH_TIME: float = 0.45
+## PLACEHOLDER light camera shake on each burn tick (honors Settings shake scale).
+const BURN_SHAKE: float = 3.0
 ## PLACEHOLDER glow: every blob is an orange light (alpha is energy / 4) reaching this many
 ## blob radii, so the pools cast warm volcanic light without overexposing their own fill.
 const LIGHT_COLOR: Color = Color(1.0, 0.58, 0.22, 0.08)
 const LIGHT_REACH: float = 1.75
+
+## Emitted when a burn tick damages the angel (for HUD vignette and burn damage number).
+signal burned(amount: int)
 
 ## Per pool: center, extent (blob reach from center), blobs [[Vector2, radius], ...],
 ## and fixed bubble anchors inside the main blob.
@@ -124,6 +129,9 @@ func _physics_process(delta: float) -> void:
 	burn_left = burn_interval
 	if player.apply_burn(burn_damage):
 		burn_flash_left = BURN_FLASH_TIME
+		if not player.is_dead and player.shake_scale > 0.0:
+			player._shake(BURN_SHAKE)
+		burned.emit(burn_damage)
 
 
 ## Grounded, not dashing, alive, and with its ground point inside molten lava.

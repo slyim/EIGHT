@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/bomber.gd" id="1_bomber"]
+[ext_resource type="Script" path="res://scripts/squash.gd" id="squash_fx"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_bomber"]
 resource_local_to_scene = true
@@ -19,3 +20,6 @@ shape = SubResource("CircleShape2D_bomber")
 self_modulate = Color(1, 0.62, 0.32, 1)
 position = Vector2(0, -10)
 scale = Vector2(2, 2)
+
+[node name="Squash" type="Node" parent="Sprite"]
+script = ExtResource("squash_fx")

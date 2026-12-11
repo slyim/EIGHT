@@ -12,7 +12,7 @@
 
 [sub_resource type="Gradient" id="Gradient_hub_glow"]
 offsets = PackedFloat32Array(0, 0.55, 1)
-colors = PackedColorArray(0.4314, 0.2471, 0.3725, 0.55, 0.2275, 0.1294, 0.251, 0.45, 0.0275, 0.0039, 0.0353, 0)
+colors = PackedColorArray(0.2, 0.0235, 0.051, 0.5, 0.0863, 0.0157, 0.0314, 0.4, 0.0275, 0.0039, 0.0353, 0)
 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_hub_glow"]
 gradient = SubResource("Gradient_hub_glow")
@@ -93,7 +93,7 @@ horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="Header"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.7255, 0.7412, 1)
+theme_override_colors/font_color = Color(0.6039, 0.5608, 0.5922, 1)
 theme_override_font_sizes/font_size = 15
 text = "Purge a sin's realm to seal its relic. With all seven relics in place, summon Satan."
 horizontal_alignment = 1
@@ -204,6 +204,53 @@ offset_right = 198.0
 offset_bottom = 120.0
 text = "ABOUT"
 
+[node name="Difficulty" type="PanelContainer" parent="."]
+offset_left = 16.0
+offset_top = 136.0
+offset_right = 252.0
+offset_bottom = 248.0
+theme_type_variation = &"MenuPanel"
+
+[node name="Box" type="VBoxContainer" parent="Difficulty"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Heading" type="Label" parent="Difficulty/Box"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+theme_override_font_sizes/font_size = 16
+text = "DIFFICULTY  [D]"
+horizontal_alignment = 1
+
+[node name="Row" type="HBoxContainer" parent="Difficulty/Box"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Down" type="Button" parent="Difficulty/Box/Row"]
+custom_minimum_size = Vector2(22, 44)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"ArrowButton"
+theme_override_font_sizes/font_size = 18
+text = "<"
+
+[node name="Tier" type="Label" parent="Difficulty/Box/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"HeadingLabel"
+theme_override_font_sizes/font_size = 18
+text = "PENANCE"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Up" type="Button" parent="Difficulty/Box/Row"]
+custom_minimum_size = Vector2(22, 44)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"ArrowButton"
+theme_override_font_sizes/font_size = 18
+text = ">"
+
 [node name="Quit" type="Button" parent="."]
 icon = ExtResource("icon_sign_out_fill")
 layout_mode = 1
@@ -248,7 +295,7 @@ offset_right = 246.0
 offset_bottom = -24.0
 grow_vertical = 0
 mouse_filter = 2
-texture_filter = 1
+texture_filter = 4
 expand_mode = 1
 stretch_mode = 5
 
@@ -281,7 +328,7 @@ offset_bottom = -20.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.6, 0.7255, 0.7412, 1)
+theme_override_colors/font_color = Color(0.6039, 0.5608, 0.5922, 1)
 theme_override_font_sizes/font_size = 14
 text = "ALPHA  v%s"
 horizontal_alignment = 1

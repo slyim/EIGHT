@@ -1,0 +1,43 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/traced/enemy_brute.res" id="1_n66ba"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l6jgj"]
+atlas = ExtResource("1_n66ba")
+region = Rect2(1, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qklhm"]
+atlas = ExtResource("1_n66ba")
+region = Rect2(35, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ayqr3"]
+atlas = ExtResource("1_n66ba")
+region = Rect2(1, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yun4y"]
+atlas = ExtResource("1_n66ba")
+region = Rect2(1, 35, 32, 32)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l6jgj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qklhm")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ayqr3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yun4y")
+}],
+"loop": 1,
+"name": &"walk",
+"speed": 6.0
+}]

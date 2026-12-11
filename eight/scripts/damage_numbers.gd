@@ -12,8 +12,13 @@ const STACK_POP_SCALE: float = 1.15
 const NORMAL_FONT_SIZE: int = 15
 const HEAVY_FONT_SIZE: int = 19
 const OUTLINE_SIZE: int = 5
-const NORMAL_COLOR: Color = Color(0.7922, 0.9216, 0.8784, 1.0)
-const HEAVY_COLOR: Color = Color(0.902, 0.886, 0.6196, 1.0)
+## Ordinary hits are soft white; heavy hits (finishers, evolved weapons) pure white in the
+## heading face with a faint blood-crimson halo; lava burns hot red-orange.
+const NORMAL_COLOR: Color = Color(0.863, 0.835, 0.855, 1.0)
+const HEAVY_COLOR: Color = Color(1.0, 1.0, 1.0, 1.0)
+const HEAVY_HALO_COLOR: Color = Color(0.702, 0.078, 0.173, 0.55)
+const HEAVY_HALO_SIZE: int = 11
+const BURN_COLOR: Color = Color(1.0, 0.353, 0.212, 1.0)
 const OUTLINE_COLOR: Color = Color(0.0275, 0.0039, 0.0353, 1.0)
 const MAX_ENTRIES: int = 48
 const SPREAD_DISTANCE: float = 8.0
@@ -28,7 +33,7 @@ func record(at: Vector2, amount: int, heavy: bool, key: int) -> void:
 	if hud == null or not hud.damage_numbers_enabled or hud.run == null or hud.run.ended or amount <= 0:
 		return
 	for entry: Dictionary in entries:
-		if int(entry["key"]) == key:
+		if key != 0 and int(entry["key"]) == key:
 			entry["amount"] = int(entry["amount"]) + amount
 			entry["at"] = at
 			entry["heavy"] = bool(entry["heavy"]) or heavy
@@ -55,6 +60,17 @@ func record(at: Vector2, amount: int, heavy: bool, key: int) -> void:
 		"spread": spread,
 	})
 	queue_redraw()
+
+
+## Records a lava burn tick on the angel in hot red-orange, honoring the Settings toggle.
+func record_burn(at: Vector2, amount: int) -> void:
+	if hud == null or not hud.damage_numbers_enabled or hud.run == null or hud.run.ended or amount <= 0:
+		return
+	record(at, amount, false, 0)
+	var entry: Dictionary = entries.back()
+	entry["color"] = BURN_COLOR
+	entry["prefix"] = "-"
+	entry["stacked"] = true
 
 
 func clear() -> void:
@@ -108,10 +124,10 @@ func _draw() -> void:
 		var heavy: bool = bool(entry["heavy"])
 		var font: Font = heading_font if heavy else body_font
 		var font_size: int = HEAVY_FONT_SIZE if heavy else NORMAL_FONT_SIZE
-		var text: String = str(entry["amount"])
+		var text: String = "%s%d" % [String(entry.get("prefix", "")), int(entry["amount"])]
 		var age: float = float(entry["age"])
 		var alpha: float = clampf((LIFETIME - age) / FADE_TIME, 0.0, 1.0) if age > LIFETIME - FADE_TIME else 1.0
-		var color: Color = HEAVY_COLOR if heavy else NORMAL_COLOR
+		var color: Color = entry.get("color", HEAVY_COLOR if heavy else NORMAL_COLOR) as Color
 		color.a *= alpha
 		var outline: Color = OUTLINE_COLOR
 		outline.a *= alpha
@@ -123,6 +139,10 @@ func _draw() -> void:
 		var text_width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		draw_set_transform(pos, 0.0, Vector2(pop_scale, pop_scale))
 		var draw_pos: Vector2 = Vector2(-text_width * 0.5, -HEAD_OFFSET)
+		if heavy and not entry.has("color"):
+			var halo: Color = HEAVY_HALO_COLOR
+			halo.a *= alpha
+			draw_string_outline(font, draw_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, HEAVY_HALO_SIZE, halo)
 		draw_string_outline(font, draw_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, OUTLINE_SIZE, outline)
 		draw_string(font, draw_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 	draw_set_transform(Vector2.ZERO)

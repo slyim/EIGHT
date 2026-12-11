@@ -1,0 +1,51 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/traced/vfx_poof.res" id="1_eu6kq"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yl2ah"]
+atlas = ExtResource("1_eu6kq")
+region = Rect2(1, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2xdos"]
+atlas = ExtResource("1_eu6kq")
+region = Rect2(35, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_iycoi"]
+atlas = ExtResource("1_eu6kq")
+region = Rect2(69, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v55kk"]
+atlas = ExtResource("1_eu6kq")
+region = Rect2(1, 35, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nc16x"]
+atlas = ExtResource("1_eu6kq")
+region = Rect2(35, 35, 32, 32)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yl2ah")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2xdos")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_iycoi")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v55kk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nc16x")
+}],
+"loop": 0,
+"name": &"poof",
+"speed": 17.0
+}]

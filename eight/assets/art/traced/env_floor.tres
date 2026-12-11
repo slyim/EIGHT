@@ -1,0 +1,43 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/traced/env_floor.res" id="1_tl7hq"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ro5eb"]
+atlas = ExtResource("1_tl7hq")
+region = Rect2(1, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_m0nyx"]
+atlas = ExtResource("1_tl7hq")
+region = Rect2(35, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_poopv"]
+atlas = ExtResource("1_tl7hq")
+region = Rect2(1, 35, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0n0qt"]
+atlas = ExtResource("1_tl7hq")
+region = Rect2(35, 35, 32, 32)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ro5eb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_m0nyx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_poopv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0n0qt")
+}],
+"loop": 1,
+"name": &"tiles",
+"speed": 1.0
+}]

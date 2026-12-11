@@ -168,7 +168,7 @@ func _run() -> void:
 	await _wait_ticks(3)
 	_check(run.items.size() == 1 and player.spear_reach == reach_before + 28.0, "Items must be collected and applied.")
 
-	# The last shrine summons the map's sin; its death opens the exit, and leaving wins the map.
+	# The last shrine summons the map's sin; its death wins the map at once with no portal or boss drops.
 	_check(run.current_boss == null and not run.ended, "No sin may be active while shrines stand.")
 	for child: Node in run.obstacles.get_children():
 		if (child as Breakable).kind == Breakable.Kind.SHRINE:
@@ -177,14 +177,15 @@ func _run() -> void:
 	await _wait_ticks(2)
 	var boss: Boss = run.current_boss
 	_check(boss != null and boss.boss_name == "ODIN", "The last shrine must summon Odin.")
-	boss.take_hit(boss.max_health)
-	await _wait_ticks(2)
-	_check(is_instance_valid(run.exit_portal) and not run.ended, "The sin must open an exit without ending the run.")
 	var finished: Array[bool] = []
 	run.finished.connect(func(won: bool) -> void: finished.append(won))
-	run.exit_portal.confirmed.emit()
+	var kills_before_boss: int = run.kills
+	var feathers_before_boss: int = run.feathers_earned
+	boss.take_hit(boss.max_health)
 	await _wait_ticks(2)
-	_check(run.ended and run.victory and not paused and run.player.is_descending() and run.player.ascending, "Leaving must win the map and lift the angel (unpaused).")
+	_check(run.sin_boss_defeated and run.exit_portal == null and run.pickups.get_child_count() == 0, "The slain sin must end without a portal or boss drops.")
+	_check(run.kills == kills_before_boss + 1 and run.feathers_earned == feathers_before_boss + Run.FEATHERS_PER_SIN, "The slain sin must award its kill and feathers.")
+	_check(run.ended and run.victory and not paused and run.player.is_descending() and run.player.ascending, "Slaying the sin must win the map at once and lift the angel (unpaused).")
 	_check(run.actors.get_child_count() == 0 or run.actors.get_children().all(func(node: Node) -> bool: return node.is_queued_for_deletion()), "The horde must be gone once the map is won.")
 	await _wait_ticks(roundi(Run.ASCENT_TIME * 60.0) + 10)
 	_check(finished == [true] and not run.player.visible and is_equal_approx(run.heal_world, 1.0), "The ascension must finish with the realm healed (finished %s, heal %.2f)." % [finished, run.heal_world])
@@ -248,5 +249,5 @@ func _run() -> void:
 	await _wait_ticks(15)
 
 	if failures == 0:
-		print("PASS: kills, experience, piercing, combo finisher, jump, level-up, damage, life pickup, dash, items, shrines summon the sin, exit win, defeat, spawning, no boss timer, descent intro.")
+		print("PASS: kills, experience, piercing, combo finisher, jump, level-up, damage, life pickup, dash, items, shrines summon the sin, boss-death win, defeat, spawning, no boss timer, descent intro.")
 	quit(1 if failures > 0 else 0)

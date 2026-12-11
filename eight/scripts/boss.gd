@@ -271,6 +271,14 @@ func _ready() -> void:
 	hit.connect(_check_phase.unbind(1))
 
 
+func _is_heavy_boss() -> bool:
+	return true
+
+
+func _pushes_horde() -> bool:
+	return devour_left <= 0.0
+
+
 func _base_animation() -> StringName:
 	return &"walk" if frames != null and not frames.has_animation(&"idle") else &"idle"
 

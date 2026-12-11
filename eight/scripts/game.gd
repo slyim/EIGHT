@@ -1,15 +1,16 @@
 class_name Game
 extends Control
-## Pixel-perfect host for one sin's map. The world renders into a SubViewport sized to cover
-## the window at a whole-number scale (one art pixel = 2 world units = 1 buffer pixel).
-## The run's HUD is moved to this native-resolution root so
-## the UI stays crisp, and the root's content scale grows the UI with the world (half the
-## world scale: 1x at 1280x720, 1.5x at 1920x1080, 2x at 2560x1440). A won map is saved and
-## returns to the hub after the ascension.
+## Host for one sin's map. The world renders at the window's native resolution with smooth
+## filtering: the SubViewport's buffer has one pixel per physical pixel, while its 2D
+## coordinates stay in UI units (size_2d_override), so one world unit is one UI unit. The
+## run's HUD is moved to this root, whose content scale grows the UI with the window (1x at
+## 1280x720, 1.5x at 1920x1080, 2x at 2560x1440). A won map is saved and returns to the hub
+## after the ascension.
 
+## The 1280x720 layout at half size: the window holds this many whole steps of it.
 const WORLD_SIZE: Vector2i = Vector2i(640, 360)
-## World units per buffer pixel: the art is drawn at 2x in world space.
-const WORLD_ZOOM: float = 0.5
+## World units per UI unit (the traced art is drawn at 2x in world space, as before).
+const WORLD_ZOOM: float = 1.0
 const GAME_SCENE: String = "res://scenes/game.tscn"
 const HUB_SCENE: String = "res://scenes/hub.tscn"
 ## Seconds the saved realm stays on screen before returning to the hub.
@@ -112,26 +113,23 @@ func _on_size_changed() -> void:
 	layout(Vector2(get_window().size))
 
 
-## Whole-number scale that fits the window (physical pixels); never below 1.
+## Whole steps of WORLD_SIZE that fit the window (physical pixels); never below 1.
 static func scale_for(window: Vector2) -> int:
 	return maxi(1, floori(minf(window.x / WORLD_SIZE.x, window.y / WORLD_SIZE.y)))
 
 
-## UI scale for a window: half the world scale, so the UI keeps its size relative to the world.
+## UI scale for a window: half the step count, so 1280x720 is 1x.
 static func ui_scale_for(window: Vector2) -> float:
 	return scale_for(window) * 0.5
 
 
-## Lays out for a window size in physical pixels. Layout positions are in UI units
-## (physical / ui scale); the world frame lands on whole physical pixels.
+## Lays out for a window size in physical pixels. The view covers the window and is scaled
+## down by the UI scale, so its buffer has the window's own resolution.
 func layout(window: Vector2) -> void:
-	var factor: int = scale_for(window)
 	var ui: float = ui_scale_for(window)
 	if not is_equal_approx(get_window().content_scale_factor, ui):
 		get_window().content_scale_factor = ui
-	# Round up in buffer pixels, then clip any overhang at the window edges.
-	# Sizing in multiples of stretch_shrink avoids resampling a fractional buffer pixel.
-	var buffer_size: Vector2 = (window / factor).ceil()
-	var frame: Vector2 = buffer_size * factor
-	view.size = buffer_size * view.stretch_shrink
-	view.position = ((window - frame) * 0.5).floor() / ui
+	view.scale = Vector2.ONE / ui
+	view.position = Vector2.ZERO
+	view.size = window
+	(view.get_child(0) as SubViewport).size_2d_override = Vector2i((window / ui).ceil())

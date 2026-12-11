@@ -23,6 +23,7 @@ var capturing: StringName = &""
 @onready var damage_numbers: CheckButton = $Panel/Box/DamageNumbers
 @onready var shake: OptionButton = $Panel/Box/Shake
 @onready var hit_stop: CheckButton = $Panel/Box/HitStop
+@onready var auto_attack: CheckButton = $Panel/Box/AutoAttack
 @onready var attack_key: Button = $Panel/Box/AttackKey
 @onready var dash_key: Button = $Panel/Box/DashKey
 @onready var language: OptionButton = $Panel/Box/Language
@@ -53,6 +54,7 @@ func _ready() -> void:
 	damage_numbers.button_pressed = settings.damage_numbers
 	shake.selected = settings.shake
 	hit_stop.button_pressed = settings.hit_stop
+	auto_attack.button_pressed = settings.auto_attack
 	var language_index: int = Settings.LANGUAGES.find(settings.language)
 	language.selected = language_index if language_index >= 0 else 0
 	quality.value_changed.connect(func(value: float) -> void: _change(&"quality", int(value)))
@@ -62,6 +64,7 @@ func _ready() -> void:
 	damage_numbers.toggled.connect(func(on: bool) -> void: _change(&"damage_numbers", on))
 	shake.item_selected.connect(func(index: int) -> void: _change(&"shake", index))
 	hit_stop.toggled.connect(func(on: bool) -> void: _change(&"hit_stop", on))
+	auto_attack.toggled.connect(func(on: bool) -> void: _change(&"auto_attack", on))
 	attack_key.pressed.connect(_capture_key.bind(&"attack_key"))
 	dash_key.pressed.connect(_capture_key.bind(&"dash_key"))
 	language.item_selected.connect(func(index: int) -> void: _change(&"language", Settings.LANGUAGES[index]))

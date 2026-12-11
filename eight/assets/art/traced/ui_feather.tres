@@ -1,0 +1,43 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/traced/ui_feather.res" id="1_gjy25"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_eqnxk"]
+atlas = ExtResource("1_gjy25")
+region = Rect2(1, 1, 16, 16)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bq3g4"]
+atlas = ExtResource("1_gjy25")
+region = Rect2(1, 1, 16, 16)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5vmsr"]
+atlas = ExtResource("1_gjy25")
+region = Rect2(19, 1, 16, 16)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ednl4"]
+atlas = ExtResource("1_gjy25")
+region = Rect2(1, 1, 16, 16)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_eqnxk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bq3g4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5vmsr")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ednl4")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 7.0
+}]

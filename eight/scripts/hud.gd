@@ -5,47 +5,53 @@ extends Control
 
 const STATS_REFRESH: float = 0.25
 const ITEMS_SHOWN: int = 6
-const ORB_EMPTY_TINT: Color = Color("14081a")
-## The empty heart's lit centre: dark rose glass.
-const ORB_EMPTY_GLOW: Color = Color("4a1f33")
-const ORB_FILL_TINT: Color = Color("c4615c")
+## The UI's thin white line and its blood-crimson accent (text and alerts).
+const UI_LINE: Color = Color("f6f2f4")
+const UI_CRIMSON: Color = Color("e8475b")
+const ORB_EMPTY_TINT: Color = Color("0e070b")
+## The empty heart's centre: a faint blood glow.
+const ORB_EMPTY_GLOW: Color = Color("2a0d16")
+const ORB_FILL_TINT: Color = Color("b3142c")
 const ORB_OUTLINE_TINT: Color = Color(0.0275, 0.0039, 0.0353, 1.0)
-## The heart's gold rim, its deep blood at the bottom, and its beat (beats per second; swell).
-const HEART_RIM: Color = Color(0.863, 0.804, 0.576, 1.0)
-const HEART_DEEP: Color = Color("6b2c40")
+## The heart's white line, its deep blood at the bottom, and its beat (beats per second; swell).
+const HEART_RIM: Color = Color(0.965, 0.949, 0.957, 0.9)
+const HEART_DEEP: Color = Color("4a0612")
 ## Recent damage drains out of the heart as a pale trail after this pause (seconds).
-const HEART_TRAIL: Color = Color(0.863, 0.804, 0.576, 0.85)
+const HEART_TRAIL: Color = Color(0.965, 0.949, 0.957, 0.6)
 const HEART_TRAIL_HOLD: float = 0.45
-## Liquid gauge colours (top of the liquid, bottom of the liquid).
-const XP_LIQUID: Array[Color] = [Color("729aa1"), Color("2e3850")]
-const BOSS_LIQUID: Array[Color] = [Color("c4615c"), Color("6b2c40")]
+## Liquid gauge colours (top of the liquid, bottom of the liquid): silver experience, blood bosses.
+const XP_LIQUID: Array[Color] = [Color("d9d1d7"), Color("5c525a")]
+const BOSS_LIQUID: Array[Color] = [Color("b3142c"), Color("4a0612")]
 const HEART_RATE: float = 1.1
 const HEART_LOW_RATE: float = 2.2
 const HEART_SWELL: float = 0.07
 ## Low health is flagged below this fraction of max health.
 const LOW_LIFE_FRACTION: float = 0.25
-const LOW_LIFE_TINT: Color = Color(1.0, 0.45, 0.42, 1.0)
+const LOW_LIFE_TINT: Color = UI_CRIMSON
 ## The shrine countdown is flagged in its last minute.
 const SHRINE_WARNING_SECONDS: float = 60.0
-## PLACEHOLDER markers toward standing shrines that are off the world view: diamonds on a
-## ring around the angel (UI units), so they never sit on other HUD elements.
-const SHRINE_MARKER_COLOR: Color = Color(0.902, 0.886, 0.6196, 0.9)
+## PLACEHOLDER markers toward standing shrines that are off the world view: crimson diamonds on
+## a ring around the angel (UI units), so they never sit on other HUD elements.
+const SHRINE_MARKER_COLOR: Color = Color(0.91, 0.278, 0.357, 0.9)
 const SHRINE_MARKER_RING: float = 120.0
-## The exit gets a larger mint marker on the same ring, so it reads apart from shrines.
-const EXIT_MARKER_COLOR: Color = Color(0.7922, 0.9216, 0.8784, 0.95)
+## The exit gets a larger white marker on the same ring, so it reads apart from shrines.
+const EXIT_MARKER_COLOR: Color = Color(0.965, 0.949, 0.957, 0.95)
 ## Tint for anything urgent: the countdown's last minute, the exit prompt.
-const ALERT_TINT: Color = Color(1.0, 0.8, 0.45, 1.0)
+const ALERT_TINT: Color = UI_CRIMSON
 const ABILITY_WAIT_TINT: Color = Color(0.6, 0.6, 0.6, 1.0)
 ## PLACEHOLDER burn callout tint while the angel stands in lava.
-const BURN_TINT: Color = Color(1.0, 0.55, 0.2, 1.0)
+const BURN_TINT: Color = Color(1.0, 0.353, 0.212, 1.0)
 ## PLACEHOLDER slowed callout tint (the same slot as BURNING; burning wins).
 const SLOW_TINT: Color = Color(0.6, 0.7, 0.95, 1.0)
 ## PLACEHOLDER crimson screen-edge vignette for low health and hurt flashes.
 const VIGNETTE_COLOR: Color = Color(0.85, 0.14, 0.18, 1.0)
+## PLACEHOLDER orange-red screen-edge vignette for lava burn ticks.
+const BURN_VIGNETTE_COLOR: Color = Color(0.95, 0.34, 0.12, 1.0)
 const VIGNETTE_WIDTH: float = 56.0
 const VIGNETTE_BANDS: int = 4
 const VIGNETTE_PULSE_HZ: float = 0.8
 const HURT_FLASH_TIME: float = 0.15
+const BURN_FLASH_TIME: float = 0.28
 ## PLACEHOLDER "PERFECT" dodge callout above the angel.
 const PERFECT_TIME: float = 0.6
 const PERFECT_OFFSET: float = 34.0
@@ -97,8 +103,9 @@ var damage_numbers: DamageNumbers
 ## Crimson screen-edge vignette for low health and hurt flashes, over the world view.
 var vignette: Control
 var hurt_flash_left: float = 0.0
+var burn_flash_left: float = 0.0
 var vignette_pulse: float = 0.0
-## Short gold "PERFECT" callout near the angel on a perfect dodge.
+## Short bright-white "PERFECT" callout near the angel on a perfect dodge.
 var perfect_label: Label
 var perfect_left: float = 0.0
 
@@ -224,6 +231,8 @@ func _ready() -> void:
 	perfect_label.text = "PERFECT"
 	if run != null and not run.enemy_damaged.is_connected(damage_numbers.record):
 		run.enemy_damaged.connect(damage_numbers.record)
+	if run != null and run.lava != null and not run.lava.burned.is_connected(_on_player_burned):
+		run.lava.burned.connect(_on_player_burned)
 	($PauseMenu/Box/Resume as Button).pressed.connect(set_paused.bind(false))
 	($PauseMenu/Box/Restart as Button).pressed.connect(restart)
 	($PauseMenu/Box/Hub as Button).pressed.connect(hub_requested.emit)
@@ -283,6 +292,8 @@ func _set_run(value: Run) -> void:
 		value.player.perfect_dodged.connect(_on_perfect_dodged)
 	if damage_numbers != null and not value.enemy_damaged.is_connected(damage_numbers.record):
 		value.enemy_damaged.connect(damage_numbers.record)
+	if value.lava != null and not value.lava.burned.is_connected(_on_player_burned):
+		value.lava.burned.connect(_on_player_burned)
 
 
 func _process(_delta: float) -> void:
@@ -320,6 +331,7 @@ func _process(_delta: float) -> void:
 	# Hits, edges, and callouts belong to the live world; a paused screen shows none of them.
 	damage_numbers.visible = not get_tree().paused
 	hurt_flash_left = maxf(0.0, hurt_flash_left - _delta)
+	burn_flash_left = maxf(0.0, burn_flash_left - _delta)
 	vignette_pulse += _delta
 	_update_life(player.health, player.max_health)
 	if perfect_left > 0.0:
@@ -508,7 +520,7 @@ func _update_life(current: int, maximum: int) -> void:
 	var low_life: bool = not run.ended and not run.player.is_dead and current > 0 and current <= roundi(LOW_LIFE_FRACTION * maximum)
 	life_label.self_modulate = LOW_LIFE_TINT if current <= roundi(LOW_LIFE_FRACTION * maximum) else Color.WHITE
 	if vignette != null:
-		vignette.visible = not run.ended and not get_tree().paused and (low_life or hurt_flash_left > 0.0)
+		vignette.visible = not run.ended and not get_tree().paused and (low_life or hurt_flash_left > 0.0 or burn_flash_left > 0.0)
 		if vignette.visible:
 			vignette.queue_redraw()
 	health_orb.queue_redraw()
@@ -529,19 +541,34 @@ func _on_player_hurt() -> void:
 		vignette.queue_redraw()
 
 
+func _on_player_burned(amount: int) -> void:
+	if run == null or run.ended:
+		return
+	# Lava emits player.hurt for the SFX; swap the crimson hit flash for the warmer burn edge.
+	hurt_flash_left = 0.0
+	burn_flash_left = BURN_FLASH_TIME
+	if damage_numbers != null:
+		damage_numbers.record_burn(run.player.global_position - Vector2(0.0, MountedPlayer.HURT_RADIUS), amount)
+	if vignette != null:
+		vignette.visible = true
+		vignette.queue_redraw()
+
+
 func _draw_vignette() -> void:
 	if run == null or run.ended:
 		return
 	var low_alpha: float = (0.18 + 0.1 * (0.5 + 0.5 * sin(vignette_pulse * TAU * VIGNETTE_PULSE_HZ))) if _is_low_life() else 0.0
 	var flash_alpha: float = 0.42 * clampf(hurt_flash_left / HURT_FLASH_TIME, 0.0, 1.0)
-	var strength: float = maxf(low_alpha, flash_alpha)
+	var burn_alpha: float = 0.36 * clampf(burn_flash_left / BURN_FLASH_TIME, 0.0, 1.0)
+	var strength: float = maxf(maxf(low_alpha, flash_alpha), burn_alpha)
 	if strength <= 0.0:
 		return
+	var base_color: Color = BURN_VIGNETTE_COLOR if burn_alpha > maxf(low_alpha, flash_alpha) else VIGNETTE_COLOR
 	var rect: Rect2 = world_view.get_rect() if world_view != null else Rect2(Vector2.ZERO, size)
 	var step_w: float = VIGNETTE_WIDTH / VIGNETTE_BANDS
 	for band: int in range(VIGNETTE_BANDS):
 		var weight: float = float(VIGNETTE_BANDS - band) / float(VIGNETTE_BANDS)
-		var color: Color = VIGNETTE_COLOR
+		var color: Color = base_color
 		color.a = strength * weight * weight
 		var r: Rect2 = rect.grow(-band * step_w)
 		vignette.draw_rect(Rect2(r.position.x, r.position.y, r.size.x, step_w), color)
@@ -557,7 +584,7 @@ func _on_perfect_dodged() -> void:
 	_place_perfect()
 	perfect_label.pivot_offset = perfect_label.size * 0.5
 	perfect_label.scale = Vector2(0.85, 0.85)
-	perfect_label.modulate = Color(1.15, 1.1, 0.85, 1.0)
+	perfect_label.modulate = Color(1.25, 1.25, 1.25, 1.0)
 	var tween: Tween = perfect_label.create_tween().set_ignore_time_scale()
 	tween.tween_property(perfect_label, ^"scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -613,14 +640,14 @@ func _draw_health_orb() -> void:
 		return
 	var now: float = _now()
 	var size: Vector2 = health_orb.size
-	# The medallion: deep glass in a band of clay glass between lead cames, like the UI frames.
+	# The medallion: a near-black plate with the UI frames' thin white line.
 	var socket_rect: Rect2 = Rect2(Vector2.ZERO, size).grow(-3.0)
 	var socket: PackedVector2Array = OrnateBox.plate(socket_rect, size.x * 0.28)
 	var socket_closed: PackedVector2Array = socket.duplicate()
 	socket_closed.append(socket[0])
-	health_orb.draw_colored_polygon(socket, Color("14081a"))
-	health_orb.draw_polyline(socket_closed, Color("070109"), 4.0, true)
-	OrnateBox.glass_band(health_orb.get_canvas_item(), socket_rect, size.x * 0.28, maxf(3.0, size.x * 0.07), Color("b7836b"))
+	health_orb.draw_colored_polygon(socket, Color("0b0609"))
+	health_orb.draw_polyline(socket_closed, Color("070109"), 3.0, true)
+	health_orb.draw_polyline(socket_closed, Color(UI_LINE, 0.45), 1.0, true)
 	# Lub-dub: two quick swells per beat, twice as fast at low life.
 	var phase: float = fposmod(now * (HEART_LOW_RATE if _is_low_life() else HEART_RATE), 1.0)
 	var beat: float = maxf(_swell(phase, 0.0), 0.6 * _swell(phase, 0.2))
@@ -630,11 +657,9 @@ func _draw_health_orb() -> void:
 	var closed: PackedVector2Array = heart.duplicate()
 	closed.append(heart[0])
 	var rim: Color = HEART_RIM.lerp(Color.WHITE, clampf(hurt_flash_left / HURT_FLASH_TIME, 0.0, 1.0))
-	# Lead came around the heart; the bright edge below is light on its glass.
-	health_orb.draw_polyline(closed, ORB_OUTLINE_TINT, 4.5, true)
-	health_orb.draw_polyline(closed, OrnateBox.LEAD, 2.6, true)
-	# A bright edge along the top of both lobes.
-	health_orb.draw_polyline(heart.slice(40, 48) + heart.slice(0, 9), rim, 1.0, true)
+	# A dark keyline, then one thin white line around the heart.
+	health_orb.draw_polyline(closed, ORB_OUTLINE_TINT, 3.0, true)
+	health_orb.draw_polyline(closed, rim, 1.0, true)
 
 
 ## A heart outline (the classic parametric curve) fitted to a half-width around center.
@@ -659,7 +684,7 @@ func _draw_orb_shape(canvas: Control, heart: PackedVector2Array) -> void:
 	for point: Vector2 in heart:
 		shadow.append(point + Vector2(0.0, 2.0))
 	canvas.draw_colored_polygon(shadow, Color(0.0, 0.0, 0.0, 0.5))
-	# Empty, the chamber is deep rose glass lit from within: a fan from a brighter centre.
+	# Empty, the chamber is near-black with a faint blood glow: a fan from a brighter centre.
 	var centre: Vector2 = Vector2.ZERO
 	for point: Vector2 in heart:
 		centre += point
@@ -677,7 +702,7 @@ func _draw_orb_shape(canvas: Control, heart: PackedVector2Array) -> void:
 
 
 ## Fills the heart by area: first the pale trail of recent damage, then the blood, whose
-## surface waves (more right after a change) under a thin cream meniscus.
+## surface waves (more right after a change) under a thin white meniscus.
 func _draw_orb_fill(canvas: Control, heart: PackedVector2Array, fraction: float, now: float) -> void:
 	if fraction <= 0.0 and heart_trail <= 0.0:
 		return
@@ -689,16 +714,16 @@ func _draw_orb_fill(canvas: Control, heart: PackedVector2Array, fraction: float,
 	if fraction <= 0.0:
 		return
 	var level: float = fill_level(heart, bounds, fraction)
-	var top: Color = ORB_FILL_TINT.lerp(Color("97576c"), 0.5 + 0.5 * sin(now * TAU * HEART_LOW_RATE)) if _is_low_life() else ORB_FILL_TINT
+	var top: Color = ORB_FILL_TINT.lerp(UI_CRIMSON, 0.5 + 0.5 * sin(now * TAU * HEART_LOW_RATE)) if _is_low_life() else ORB_FILL_TINT
 	Liquid.draw_pool(canvas, heart, bounds, level, top, HEART_DEEP, now, heart_slosh, fraction < 1.0)
 	if fraction < 1.0:
 		var crossing: PackedFloat32Array = _crossings(heart, level)
 		if crossing.size() >= 2:
-			canvas.draw_line(Vector2(crossing[0] + 1.0, level), Vector2(crossing[crossing.size() - 1] - 1.0, level), Color(0.902, 0.886, 0.62, 0.7), 1.2, true)
+			canvas.draw_line(Vector2(crossing[0] + 1.0, level), Vector2(crossing[crossing.size() - 1] - 1.0, level), Color(UI_LINE, 0.7), 1.2, true)
 	# A thin glint on the left lobe, like light on glass, once the blood reaches it.
 	var lobe: Vector2 = bounds.position + bounds.size * Vector2(0.28, 0.26)
 	if level < lobe.y + 2.0:
-		canvas.draw_arc(lobe, bounds.size.x * 0.14, deg_to_rad(195.0), deg_to_rad(255.0), 8, Color(0.792, 0.922, 0.878, 0.45), 1.5, true)
+		canvas.draw_arc(lobe, bounds.size.x * 0.14, deg_to_rad(195.0), deg_to_rad(255.0), 8, Color(UI_LINE, 0.35), 1.5, true)
 
 
 ## Where a horizontal line crosses the heart's outline, left to right.
@@ -993,6 +1018,7 @@ func show_end(victory: bool) -> void:
 	perfect_label.hide()
 	perfect_left = 0.0
 	hurt_flash_left = 0.0
+	burn_flash_left = 0.0
 	damage_numbers.clear()
 	var hosted: bool = world_view != null
 	if victory and run.sin_index == Run.SATAN:

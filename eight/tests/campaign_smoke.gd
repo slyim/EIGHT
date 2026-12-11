@@ -217,13 +217,17 @@ func _run() -> void:
 	await _key(KEY_S)
 	_check(current_scene == hub, "S must not summon Satan while locked.")
 
-	# 6. Entering a sin, winning, and coming back: the win is saved and the new seal ripples.
+	# 6. Entering a sin, slaying its boss, and coming back: wins at once (no portal), saves, and ripples.
 	await _key(KEY_7)
 	_check(await _scene_becomes(Game), "Pressing 7 must enter a map.")
 	var game: Game = current_scene as Game
 	_check(game.run.sin_index == 6, "Pressing 7 must open Sloth's map (got %d)." % game.run.sin_index)
 	await _ticks(5)
-	game.run._end_run(true)
+	game.run.intro_enabled = false
+	var sloth_boss: Boss = game.run.spawn_sin_boss()
+	sloth_boss.take_hit(sloth_boss.max_health)
+	await _ticks(2)
+	_check(game.run.ended and game.run.victory and game.run.exit_portal == null and game.run.kills == 1 and game.run.feathers_earned == Run.FEATHERS_PER_SIN, "Slaying a sin boss must win at once with its kill and feathers and no portal.")
 	# R during the ascension and during the linger must not restart (or lose) a won map.
 	await _key(KEY_R)
 	_check(current_scene == game and game.run.player.ascending, "R must not interrupt the ascension.")
@@ -235,7 +239,8 @@ func _run() -> void:
 	_check(current_scene == game, "R must not restart a won map before the hub.")
 	_check(await _scene_becomes(Hub, 900), "A won map must return to the hub.")
 	hub = current_scene as Hub
-	_check(Progress.load_saved().sealed.has(6) and hub.progress.satan_unlocked(), "The win must be saved before the hub opens.")
+	var saved_after_sloth: Progress = Progress.load_saved()
+	_check(saved_after_sloth.sealed.has(6) and saved_after_sloth.feathers >= Run.FEATHERS_PER_SIN and hub.progress.satan_unlocked(), "The win and feathers must be saved before the hub opens.")
 	_check(not hub.satan_button.disabled and hub.satan_button.text.begins_with("SUMMON SATAN"), "Seven relics must unlock the summon.")
 	await _ticks(60)
 	_check(hub.sealed_now == 6 and hub.seal_wave > 0.0, "The newly sealed sin must ripple.")

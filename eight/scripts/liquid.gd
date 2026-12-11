@@ -24,12 +24,12 @@ static func draw_bar(canvas: CanvasItem, rect: Rect2, fraction: float, top: Colo
 		canvas.draw_polygon(part, _shade(part, rect, top, bottom))
 	var sheen_end: float = minf(front - 2.0, rect.end.x - 4.0)
 	if sheen_end > rect.position.x + 4.0:
-		canvas.draw_line(Vector2(rect.position.x + 4.0, rect.position.y + 2.0), Vector2(sheen_end, rect.position.y + 2.0), Color(1.0, 0.96, 0.85, 0.22), 1.0)
+		canvas.draw_line(Vector2(rect.position.x + 4.0, rect.position.y + 2.0), Vector2(sheen_end, rect.position.y + 2.0), Color(1.0, 1.0, 1.0, 0.22), 1.0)
 	for index: int in range(5):
 		var rise: float = fposmod(now * (0.35 + 0.13 * index) + index * 0.21, 1.0)
 		var x: float = rect.position.x + 3.0 + fposmod(index * 0.37 + now * 0.04 * (index + 1), 1.0) * maxf(0.0, front - rect.position.x - 6.0)
 		if x < front - 3.0:
-			canvas.draw_circle(Vector2(x, lerpf(rect.end.y - 2.0, rect.position.y + 2.0, rise)), 1.0 + (index % 2) * 0.5, Color(1.0, 0.96, 0.85, 0.3 * (1.0 - rise)))
+			canvas.draw_circle(Vector2(x, lerpf(rect.end.y - 2.0, rect.position.y + 2.0, rise)), 1.0 + (index % 2) * 0.5, Color(1.0, 1.0, 1.0, 0.3 * (1.0 - rise)))
 
 
 ## Fills a closed shape from the bottom up to the surface y, with a wave that sloshes.

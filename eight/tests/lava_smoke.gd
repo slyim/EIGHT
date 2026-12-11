@@ -107,14 +107,30 @@ func _run() -> void:
 	var spot: Vector2 = pool["blobs"][0][0]
 	var damage: int = lava_node.burn_damage
 	player.invulnerable_left = 0.0
+	run.sfx_last_played.erase(&"player_hurt")
+	run.hud.damage_numbers.clear()
 	player.position = spot
 	await _wait_ticks(30) # 0.5 s: the grace has elapsed and exactly one tick has fired.
 	_check(player.health == player.max_health - damage, "Standing in lava must burn once after the grace, got %d." % player.health)
 	_check(lava_node.burning and run.hud.burn_label.visible, "Burning must show while standing in lava.")
+	_check(run.sfx_last_played.has(&"player_hurt"), "Burn ticks must play the hurt sound.")
+	_check(run.hud.burn_flash_left > 0.0 and run.hud.vignette.visible, "Burn ticks must flash the orange-red HUD edge vignette.")
+	_check(player.shake_left > 0.0 and is_equal_approx(player.shake_strength, LavaPools.BURN_SHAKE), "Burn ticks must apply a light camera shake.")
+	_check(run.hud.damage_numbers.entries.size() == 1 and int(run.hud.damage_numbers.entries[0]["amount"]) == damage and String(run.hud.damage_numbers.entries[0].get("prefix", "")) == "-", "Burn ticks must show a burn damage number.")
 	await _wait_ticks(30) # second tick at 0.9 s
 	_check(player.health == player.max_health - 2 * damage, "Burns must keep ticking at their own rate.")
 	await _wait_ticks(30) # third tick at 1.4 s
 	_check(player.health == player.max_health - 3 * damage, "Burns must keep ticking at their own rate.")
+
+	# Burn damage numbers and shake honor the Settings toggles.
+	run.hud.damage_numbers_enabled = false
+	player.shake_scale = 0.0
+	player.shake_strength = 0.0
+	await _wait_ticks(30)
+	_check(run.hud.damage_numbers.entries.is_empty(), "Disabled damage numbers must suppress burn numbers.")
+	_check(player.shake_left == 0.0 and player.shake_strength == 0.0, "Zero shake scale must suppress burn shake.")
+	run.hud.damage_numbers_enabled = true
+	player.shake_scale = 1.0
 
 	# The first tick waits out the grace: a quick brush across the edge burns nothing.
 	player.heal(player.max_health)
@@ -132,6 +148,7 @@ func _run() -> void:
 	await _wait_ticks(36) # longer than a full interval
 	_check(player.health == after_grace, "Leaving the lava must stop the burn.")
 	_check(not lava_node.burning and not run.hud.burn_label.visible, "Burning must clear once out of the lava.")
+	_check(run.hud.burn_flash_left == 0.0 and not run.hud.vignette.visible, "Burn vignette must clear once out of the lava.")
 
 	# Flying over lava is safe, and landing in it restarts the grace.
 	player.heal(player.max_health)

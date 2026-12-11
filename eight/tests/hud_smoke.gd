@@ -170,6 +170,44 @@ func _run() -> void:
 	_check(hud.shrine_marker_tips().size() == Run.SHRINE_COUNT - 1, "A shrine on screen needs no marker.")
 	player.global_position = Vector2.ZERO
 	await _wait_ticks(2)
+	# Items stay out of the way until there is something to list.
+	_check(not hud.items_label.visible, "An empty item list must stay hidden.")
+	run.items.append(Run.ITEMS[0])
+	await process_frame
+	_check(hud.items_label.visible and hud.items_label.text.contains("Spearhead  +2 spear damage"), "Items must be listed.")
+	_check(not hud.items_label.text.contains("Item:"), "The list must not repeat the Item prefix.")
+	for count: int in range(Hud.ITEMS_SHOWN + 2):
+		run.items.append(Run.ITEMS[5])
+	await process_frame
+	_check(hud.items_label.text.split("\n").size() == Hud.ITEMS_SHOWN + 1, "The item list must stay compact.")
+
+	# Worst-case status text still fits beside a full item list.
+	var saved_elapsed: float = run.elapsed
+	var saved_kills: int = run.kills
+	run.elapsed = 5999.0
+	run.kills = 99999
+	await _wait_ticks(1)
+	_check_layout(hud, PackedStringArray(["StatusPanel", "BossStatus", "Items", "Abilities", "Controls", "LevelUp"]))
+	run.elapsed = saved_elapsed
+	run.kills = saved_kills
+	run.items.clear()
+
+	# Level-up choices separate the name from its effect, and flag queued choices.
+	run.add_xp(run.xp_needed() + 100)
+	await _wait_ticks(1)
+	_check(hud.level_up_panel.visible, "The level-up choices must show.")
+	_check(run.pending_level_ups > 1 and hud.level_up_heading.text.contains("MORE"), "Queued level-ups must be flagged.")
+	for index: int in range(hud.choice_buttons.size()):
+		var option: Dictionary = run.level_up_options[index]
+		_check(hud.choice_buttons[index].text == "%d   %s" % [index + 1, option["name"]], "Choice %d must show its key and name." % index)
+		_check(hud.choice_details[index].text == option["text"], "Choice %d must show its effect." % index)
+		_check(hud.choice_details[index].get_minimum_size().x <= hud.choice_details[index].size.x, "Choice %d effect must fit." % index)
+	run.pending_level_ups = 0
+	run.level_up_options.clear()
+	hud.hide_level_up()
+	paused = false
+	await _wait_ticks(1)
+
 	run.spawn_sin_boss()
 	await process_frame
 	_check(hud.boss_panel.visible and not hud.boss_status_label.visible, "The boss bar must replace the countdown.")
@@ -185,46 +223,9 @@ func _run() -> void:
 	var tag_rect: Rect2 = hud.boss_tag.get_global_rect()
 	_check(hud.boss_tag.visible and absf(tag_rect.get_center().x - expected.x) < 1.5 and absf(tag_rect.end.y - expected.y) < 1.5, "Unhosted, the boss tag must sit centered on %s (tag %s)." % [expected, tag_rect])
 	boss.take_hit(boss.max_health)
-	await process_frame
-	_check(hud.boss_status_label.text.begins_with("ODIN DEFEATED") and hud.boss_status_label.text.contains("HOLD E"), "The exit prompt must name the boss and explain leaving.")
-	# An exit off the view gets its own marker on the ring, pointing at it; none once in view.
-	player.global_position = run.exit_portal.global_position + Vector2(0.0, 900.0)
-	await _wait_ticks(3)
-	var exit: Array = hud.exit_marker_tip()
-	_check(not exit.is_empty() and (exit[1] as Vector2).dot(Vector2.UP) > 0.99, "An off-screen exit must get a marker pointing at it (got %s)." % [exit])
-	player.global_position = run.exit_portal.global_position + Vector2(0.0, 120.0)
-	await _wait_ticks(3)
-	_check(hud.exit_marker_tip().is_empty(), "An exit in view needs no marker.")
-	player.global_position = Vector2.ZERO
 	await _wait_ticks(2)
-
-	# Items stay out of the way until there is something to list.
-	_check(not hud.items_label.visible, "An empty item list must stay hidden.")
-	run.items.append(Run.ITEMS[0])
-	await process_frame
-	_check(hud.items_label.visible and hud.items_label.text.contains("Spearhead  +2 spear damage"), "Items must be listed.")
-	_check(not hud.items_label.text.contains("Item:"), "The list must not repeat the Item prefix.")
-	for count: int in range(Hud.ITEMS_SHOWN + 2):
-		run.items.append(Run.ITEMS[5])
-	await process_frame
-	_check(hud.items_label.text.split("\n").size() == Hud.ITEMS_SHOWN + 1, "The item list must stay compact.")
-
-	# Worst-case status text still fits beside a full item list.
-	run.elapsed = 5999.0
-	run.kills = 99999
-	await _wait_ticks(1)
-	_check_layout(hud, PackedStringArray(["StatusPanel", "BossStatus", "Items", "Abilities", "Controls", "LevelUp"]))
-
-	# Level-up choices separate the name from its effect, and flag queued choices.
-	run.add_xp(run.xp_needed() + 100)
-	await _wait_ticks(1)
-	_check(hud.level_up_panel.visible, "The level-up choices must show.")
-	_check(run.pending_level_ups > 1 and hud.level_up_heading.text.contains("MORE"), "Queued level-ups must be flagged.")
-	for index: int in range(hud.choice_buttons.size()):
-		var option: Dictionary = run.level_up_options[index]
-		_check(hud.choice_buttons[index].text == "%d   %s" % [index + 1, option["name"]], "Choice %d must show its key and name." % index)
-		_check(hud.choice_details[index].text == option["text"], "Choice %d must show its effect." % index)
-		_check(hud.choice_details[index].get_minimum_size().x <= hud.choice_details[index].size.x, "Choice %d effect must fit." % index)
+	_check(run.ended and run.victory and run.exit_portal == null, "Slaying the sin must win the run at once with no portal.")
+	_check(not hud.boss_panel.visible and not hud.boss_tag.visible and not hud.portal_tag.visible and hud.boss_status_label.text == "", "Slaying the sin must clear boss and portal UI.")
 	paused = false
 	run.queue_free()
 	# Let the audio server release playbacks before quitting.

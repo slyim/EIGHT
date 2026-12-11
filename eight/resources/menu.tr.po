@@ -70,6 +70,9 @@ msgstr "ŞEYTAN'I ÇAĞIR\n%s\n[S]"
 msgid "SATAN\n%d / %d RELICS"
 msgstr "ŞEYTAN\n%d / %d YADİGAR"
 
+msgid "DIFFICULTY  [D]"
+msgstr "ZORLUK  [D]"
+
 # How to play
 
 msgid "Move and evade"
@@ -175,6 +178,9 @@ msgstr "EKRAN SARSINTISI %%%d"
 msgid "HIT-STOP"
 msgstr "VURUŞ DURAKLAMASI"
 
+msgid "AUTO-ATTACK"
+msgstr "OTOMATİK SALDIRI"
+
 msgid "LANGUAGE  %s"
 msgstr "DİL  %s"
 
@@ -217,3 +223,11 @@ msgstr "ATILMA TUŞU  %s"
 
 msgid "PRESS A KEY..."
 msgstr "BİR TUŞA BAS..."
+
+# Waves
+
+msgid "WAVE %d"
+msgstr "DALGA %d"
+
+msgid "NEXT WAVE"
+msgstr "SONRAKİ DALGA"

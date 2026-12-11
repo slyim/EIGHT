@@ -2,8 +2,8 @@ class_name LightRain
 extends Node2D
 ## Rain of Light (bow evolution): a marked circle where, after a short delay, arrows of light
 ## fall and strike every enemy inside it, on the ground or in the air. Walls do not stop
-## light from the sky. The telegraph and streaks are PLACEHOLDER code-drawn shapes, drawn on
-## whole art pixels (even widths, no antialiasing).
+## light from the sky. The telegraph and streaks are PLACEHOLDER code-drawn shapes, drawn
+## smooth (antialiased) for the native-resolution world.
 
 const COLOR: Color = Color(0.792, 0.922, 0.878, 1.0)
 const GLOW: Color = Color(1.6, 2.0, 1.85, 1.0)
@@ -65,12 +65,12 @@ func _draw() -> void:
 	if not struck:
 		# The telegraph: an outline, and a fill that grows until the strike.
 		var progress: float = 1.0 - clampf(time_left / delay, 0.0, 1.0)
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(COLOR, 0.8), 2.0)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, Color(COLOR, 0.8), 2.0, true)
 		draw_circle(Vector2.ZERO, radius * progress, Color(COLOR, 0.18))
 		return
 	var fade: float = clampf(time_left / STRIKE_TIME, 0.0, 1.0)
 	draw_circle(Vector2.ZERO, radius, Color(COLOR, 0.25 * fade))
 	for index: int in range(STREAKS):
-		var x: float = roundf((float(index) / (STREAKS - 1) - 0.5) * radius * 1.4 / 2.0) * 2.0
-		var foot: Vector2 = Vector2(x, roundf(sin(index * 2.3) * radius * 0.3 / 2.0) * 2.0)
-		draw_line(foot - Vector2(0.0, 120.0 * fade + 20.0), foot, Color(GLOW, fade), 2.0)
+		var x: float = (float(index) / (STREAKS - 1) - 0.5) * radius * 1.4
+		var foot: Vector2 = Vector2(x, sin(index * 2.3) * radius * 0.3)
+		draw_line(foot - Vector2(0.0, 120.0 * fade + 20.0), foot, Color(GLOW, fade), 2.0, true)

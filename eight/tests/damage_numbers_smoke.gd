@@ -116,7 +116,7 @@ func _run() -> void:
 	player.invulnerable_left = 0.0
 	player.health = player.max_health
 
-	# Emitting player.perfect_dodged shows the PERFECT gold callout near the angel and fades out.
+	# Emitting player.perfect_dodged shows the bright-white PERFECT callout near the angel and fades out.
 	_check(hud.perfect_label != null and not hud.perfect_label.visible, "PERFECT callout must start hidden.")
 	player.perfect_dodged.emit()
 	await process_frame

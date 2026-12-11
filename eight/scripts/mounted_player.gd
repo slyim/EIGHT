@@ -44,7 +44,7 @@ const SPEAR_GROUND_MASK: int = 1 | 4 | 8
 const SPEAR_AIR_MASK: int = 1 | 16
 ## Widest gap, at the spear tip, between the rays that find obstacles in the finisher's sweep.
 const FINISHER_RAY_SPACING: float = 24.0
-const SLASH_FRAMES: SpriteFrames = preload("res://assets/art/placeholder/placeholder_vfx_slash.aseprite")
+const SLASH_FRAMES: SpriteFrames = preload("res://assets/art/traced/vfx_slash.tres")
 const ARROW_SCENE: PackedScene = preload("res://scenes/arrow.tscn")
 ## PLACEHOLDER chain-light streak: bright, even-width, no antialiasing.
 const CHAIN_COLOR: Color = Color(1.4, 1.9, 1.8, 1.0)
@@ -237,6 +237,9 @@ var hit_stop_enabled: bool = true:
 		if not value and hit_stop_timer != null:
 			hit_stop_timer = null
 			Engine.time_scale = 1.0
+## Settings: the current weapon attacks toward the aim as if attack were held. Off in the scene
+## so F6 runs and tests attack only on input; hub-launched runs take the saved setting (on).
+var auto_attack: bool = false
 ## The current dash can still earn a perfect dodge.
 var perfect_ready: bool = false
 ## Targets the current dash has already struck: each takes one dash hit per dash.
@@ -541,7 +544,7 @@ func _update_attack(delta: float) -> void:
 	if weapon == Weapon.BOW:
 		_update_bow()
 		return
-	var wants_attack: bool = Input.is_action_pressed(&"attack") or attack_buffer_left > 0.0
+	var wants_attack: bool = auto_attack or Input.is_action_pressed(&"attack") or attack_buffer_left > 0.0
 	if wants_attack and cooldown_left <= 0.0 and attack_time_left <= 0.0:
 		attack_buffer_left = 0.0
 		attack_connected = false
@@ -588,7 +591,7 @@ func _update_attack(delta: float) -> void:
 ## Same input and timing rules as the spear: press or hold attack; a press within
 ## combo_window of the last shot's recovery continues the combo.
 func _update_bow() -> void:
-	var wants_attack: bool = Input.is_action_pressed(&"attack") or attack_buffer_left > 0.0
+	var wants_attack: bool = auto_attack or Input.is_action_pressed(&"attack") or attack_buffer_left > 0.0
 	if not wants_attack or cooldown_left > 0.0:
 		return
 	attack_buffer_left = 0.0

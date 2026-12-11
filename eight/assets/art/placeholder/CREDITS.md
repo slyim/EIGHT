@@ -7,7 +7,8 @@
 - Palette and style direction: supplied by the EIGHT project owner (21-color palette, dark dithered mood, 32x32 base size).
 - Runtime palettes: Combat bosses use inks sampled from Ahmet Altuğ Aktaş's [boss portraits](../vector/CREDITS.md). The shader colors the existing generated frames. Shrine guards reuse the generated brute sheet.
 - Rights: created for this repository; no third-party license applies.
-- Redrawing: hand-drawn art can replace any file under the same name, tags (animation names), and canvas size; the game picks it up on import.
+- In game: since issue #13 the game draws smooth-traced vector versions of these sprites, generated from them by `tools/trace_sprites.py` (see [`../traced/CREDITS.md`](../traced/CREDITS.md)). These pixel files stay as the tracer's source.
+- Redrawing: hand-drawn art can replace any file under the same name, tags (animation names), and canvas size; rerun the tracer afterwards (or point the game at the new art).
 
 | File | Canvas | Animations (Aseprite tags) |
 | --- | --- | --- |
@@ -27,4 +28,4 @@
 | `placeholder_env_pillar` | 80x80 | `idle` |
 | `placeholder_env_decor` (static props, one frame each) | 32x32 | `mushroom`, `deadgrass`, `rock`, `thorns`, `bones`, `pool`, `crystal`, `growth`, `deadtree` |
 
-Art faces right; the game mirrors it. Everything is drawn at 2x in game, so every art pixel is the same size on screen.
+Art faces right; the game mirrors it. Everything is drawn at 2x in game (2 world units per source pixel).

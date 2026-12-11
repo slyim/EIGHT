@@ -40,7 +40,7 @@ theme_type_variation = &"MenuPanel"
 
 [node name="Box" type="VBoxContainer" parent="Panel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="Heading" type="Label" parent="Panel/Box"]
 layout_mode = 2
@@ -68,7 +68,7 @@ ticks_on_borders = true
 [node name="QualityNote" type="Label" parent="Panel/Box"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.7255, 0.7412, 1)
+theme_override_colors/font_color = Color(0.6039, 0.5608, 0.5922, 1)
 theme_override_font_sizes/font_size = 15
 autowrap_mode = 3
 
@@ -108,6 +108,12 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 18
 text = "HIT-STOP"
 
+[node name="AutoAttack" type="CheckButton" parent="Panel/Box"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "AUTO-ATTACK"
+
 [node name="AttackKey" type="Button" parent="Panel/Box"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
@@ -130,7 +136,7 @@ theme_override_font_sizes/font_size = 18
 
 [node name="Notice" type="Label" parent="Panel/Box"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.45, 0.42, 1)
+theme_override_colors/font_color = Color(0.9098, 0.2784, 0.3569, 1)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 

@@ -1,25 +1,30 @@
 shader_type canvas_item;
-render_mode unshaded, blend_disabled;
+render_mode unshaded, blend_premul_alpha;
 #include "res://shaders/canvas_color.gdshaderinc"
-// PLACEHOLDER-tunable: one screen sample, a grade, a vignette, and world-anchored haze.
-uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
+// PLACEHOLDER-tunable atmosphere over the world: a gentle vignette always; on HIGH and above
+// (haze_strength > 0) two layers of drifting fog, light shafts falling from above, and
+// rising embers with drifting dust. It never reads the screen: fog and vignette blend over
+// the world and the light is added, so the pass costs one quad and no screen copy, and the
+// gameplay below keeps its own sharp edges. Smooth at any resolution (no pixel grid).
+// Light shafts adapted from "God Rays shader - inspired by pend00 - Godot 4.5" by artunicore
+// (CC0, see shaders/CREDITS.md).
 uniform float strength : hint_range(0.0, 1.0) = 1.0;
-uniform float vignette_strength : hint_range(0.0, 1.0) = 0.46;
-uniform float grade_strength : hint_range(0.0, 1.0) = 0.05;
-uniform float bloom_strength : hint_range(0.0, 1.0) = 0.34;
-uniform float bloom_spread : hint_range(1.0, 6.0) = 4.0;
-// Haze: drifting fog patches pinned to the world (they do not slide with the camera), read
-// once per art pixel, stepped in time and dithered into a few levels like the lighting, so
-// it never shimmers below the pixel grid. 0 switches it off.
+uniform float vignette_strength : hint_range(0.0, 1.0) = 0.5;
+uniform vec4 vignette_color : source_color = vec4(0.0, 0.004, 0.02, 1.0);
+// Master switch and amount for fog, shafts and particles; 0 (LOW, MEDIUM) skips them all.
 uniform float haze_strength : hint_range(0.0, 0.3) = 0.045;
-// World units per fog cell, noise cells drifted per second, and seconds per time step.
-uniform float haze_scale = 180.0;
-uniform float drift_speed : hint_range(0.0, 1.0) = 0.06;
-uniform float haze_step = 0.125;
-uniform float haze_levels = 8.0;
-uniform float haze_dither : hint_range(0.0, 1.0) = 0.08;
-uniform float art_pixel = 2.0;
-// Set every frame by Run: the world point at the buffer's top-left and the world size it spans.
+uniform vec4 fog_color : source_color = vec4(0.3, 0.26, 0.4, 1.0);
+// World units per fog cell, and fog cells drifted per second.
+uniform float haze_scale = 260.0;
+uniform float drift_speed : hint_range(0.0, 1.0) = 0.05;
+uniform vec4 shaft_color : source_color = vec4(0.72, 0.8, 1.0, 1.0);
+uniform float shaft_strength : hint_range(0.0, 0.3) = 0.035;
+uniform float shaft_angle = -0.35;
+uniform vec4 ember_color : source_color = vec4(1.0, 0.45, 0.14, 1.0);
+uniform float ember_strength : hint_range(0.0, 2.0) = 0.8;
+uniform vec4 dust_color : source_color = vec4(0.62, 0.66, 0.8, 1.0);
+uniform float dust_strength : hint_range(0.0, 1.0) = 0.1;
+// Set every frame by Run: the world point at the view's top-left and the world size it spans.
 uniform vec2 world_origin = vec2(0.0);
 uniform vec2 world_size = vec2(1280.0, 720.0);
 
@@ -34,52 +39,69 @@ float hash(ivec2 p) {
 float value_noise(vec2 p) {
 	ivec2 i = ivec2(floor(p));
 	vec2 f = fract(p);
-	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + ivec2(1, 0)), f.x), mix(hash(i + ivec2(0, 1)), hash(i + ivec2(1, 1)), f.x), f.y);
 }
 
-float bayer(vec2 cell) {
-	const float M[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-	ivec2 p = ivec2(mod(cell, 4.0));
-	return (M[p.y * 4 + p.x] + 0.5) / 16.0;
-}
-
-vec3 highlights(vec2 uv) {
-	vec3 sample_color = canvas_to_linear(texture(screen_texture, uv).rgb);
-	float peak = max(max(sample_color.r, sample_color.g), sample_color.b);
-	return sample_color * smoothstep(0.72, 1.15, peak) / max(1.0, peak);
+// Soft drifting particles: at most one per world cell, one cell in eight lit, each wobbling
+// and twinkling on its own phase. `size` is the dot radius in world units.
+float motes(vec2 at, float cell, vec2 drift, float size, float t) {
+	vec2 p = at / cell + drift * t;
+	ivec2 id = ivec2(floor(p));
+	float h = hash(id);
+	if (h < 0.875) {
+		return 0.0;
+	}
+	vec2 home = vec2(hash(id + ivec2(17, 3)), hash(id + ivec2(5, 29))) * 0.6 + 0.2;
+	home += 0.12 * vec2(sin(t * 1.3 + h * 40.0), cos(t * 1.7 + h * 70.0));
+	float d = length(fract(p) - home) * cell;
+	float twinkle = 0.55 + 0.45 * sin(t * (1.2 + 2.0 * h) + h * 90.0);
+	// A bright core in a soft halo.
+	return twinkle * (smoothstep(size, 0.0, d) * 0.6 + smoothstep(size * 0.4, 0.0, d) * 0.4);
 }
 
 void fragment() {
-	vec3 scene = canvas_to_linear(texture(screen_texture, SCREEN_UV).rgb);
-	float edge = smoothstep(0.23, 0.70, length(SCREEN_UV - 0.5));
-	// Multiplicative grade preserves realm tints; bright gameplay signals keep their hue.
-	float shadow = 1.0 - smoothstep(0.10, 0.55, max(max(scene.r, scene.g), scene.b));
-	vec3 graded = scene * mix(vec3(1.0), vec3(0.93, 0.87, 1.0), grade_strength * strength * shadow);
-	graded += vec3(0.019, 0.016, 0.026) * strength * shadow;
-	// Short, additive bloom at buffer resolution, shared by desktop and WebGL.
-	if (bloom_strength > 0.0) {
-		vec2 near_px = SCREEN_PIXEL_SIZE;
-		vec2 far_px = near_px * bloom_spread;
-		vec3 halo = highlights(SCREEN_UV + vec2(near_px.x, 0.0)) + highlights(SCREEN_UV - vec2(near_px.x, 0.0));
-		halo += highlights(SCREEN_UV + vec2(0.0, near_px.y)) + highlights(SCREEN_UV - vec2(0.0, near_px.y));
-		halo += 0.45 * (highlights(SCREEN_UV + far_px) + highlights(SCREEN_UV - far_px));
-		halo += 0.45 * (highlights(SCREEN_UV + vec2(far_px.x, -far_px.y)) + highlights(SCREEN_UV - vec2(far_px.x, -far_px.y)));
-		graded += halo * (bloom_strength * 0.18);
+	float edge = smoothstep(0.28, 0.75, length((SCREEN_UV - 0.5) * vec2(1.15, 1.0)));
+	float vignette = edge * vignette_strength * strength;
+	vec3 add = vec3(0.0);
+	float fog = 0.0;
+	float amount = haze_strength * strength;
+	if (amount > 0.0) {
+		// Scaled so the HIGH value (0.045) is a light, readable veil.
+		float k = amount / 0.045;
+		vec2 world = world_origin + SCREEN_UV * world_size;
+		vec2 centre = world_origin + 0.5 * world_size;
+		float t = TIME;
+		// Ground mist pinned to the world, and a higher layer that slides 20% faster than the
+		// ground for depth.
+		vec2 low = world / haze_scale + vec2(t, t * 0.6) * drift_speed;
+		vec2 high = (world + centre * 0.2) / (haze_scale * 1.7) - vec2(t * 0.8, t * 0.3) * drift_speed;
+		float mist = value_noise(low) * 0.65 + value_noise(low * 2.3 + 7.0) * 0.35;
+		float cloud = value_noise(high) * 0.7 + value_noise(high * 2.1 - 3.0) * 0.3;
+		fog = smoothstep(0.42, 0.9, mist) * 0.6 + smoothstep(0.5, 0.95, cloud) * 0.4;
+		fog *= 0.09 * k * (1.0 - edge * 0.4);
+		// Light shafts: soft angled rays from the top of the view, drifting with the camera so
+		// they read as light from the sky, gathered into a few patches.
+		float c = cos(shaft_angle);
+		float s = sin(shaft_angle);
+		vec2 r = mat2(vec2(c, -s), vec2(s, c)) * (SCREEN_UV - vec2(0.5, -0.2));
+		r.y = r.y / (r.y * 0.5 + 1.0);
+		float across = r.x + world_origin.x / max(world_size.x, 1.0) * 0.15;
+		float rays = value_noise(vec2(across * 7.0 + sin(t * 0.1) * 1.4, 0.0));
+		rays += 0.3 * value_noise(vec2(across * 26.0 + sin(t * 0.2) * 1.4, 5.0));
+		rays = smoothstep(0.4, 1.05, rays);
+		rays *= smoothstep(0.0, 0.7, 1.0 - SCREEN_UV.y) * (0.4 + 0.6 * smoothstep(0.35, 0.75, value_noise(vec2(across * 2.0, t * 0.05))));
+		add += canvas_to_linear(shaft_color.rgb) * rays * shaft_strength * k;
+		// Embers rise from the hells; dust hangs in the air.
+		float ember = motes(world, 130.0, vec2(0.04, -0.3), 5.0, t);
+		ember += 0.6 * motes(world * 1.25 + centre * 0.25, 100.0, vec2(-0.03, -0.42), 3.5, t);
+		add += canvas_to_linear(ember_color.rgb) * ember * ember_strength * k;
+		float dust = motes(world + vec2(37.0, 11.0), 80.0, vec2(0.06, 0.02), 3.0, t);
+		add += canvas_to_linear(dust_color.rgb) * dust * dust_strength * k;
 	}
-	// Lower quality settings switch the haze off; skip its noise entirely then.
-	if (haze_strength * strength > 0.0) {
-		vec2 cell = floor((world_origin + SCREEN_UV * world_size) / art_pixel);
-		float t = floor(TIME / haze_step) * haze_step * drift_speed;
-		vec2 at = (cell + 0.5) * art_pixel / haze_scale;
-		const mat2 ROT = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8));
-		float haze = value_noise(at + vec2(t, t * 0.6)) * 0.62 + value_noise(ROT * at * 2.15 - vec2(t * 1.35, t * 0.45)) * 0.38;
-		haze = smoothstep(0.45, 0.88, haze) * (1.0 - edge * 0.5);
-		if (haze_levels > 0.0) {
-			haze = clamp(floor(haze * haze_levels + 0.5 + (bayer(cell + vec2(2.0, 1.0)) - 0.5) * haze_dither) / haze_levels, 0.0, 1.0);
-		}
-		graded += vec3(0.24, 0.16, 0.36) * haze * haze_strength * strength * shadow;
-	}
-	graded *= 1.0 - edge * vignette_strength * strength;
-	COLOR = vec4(linear_to_canvas(graded), 1.0);
+	// Fog first, then the vignette over it, as one premultiplied blend: out = rgb + world * (1 - a).
+	// Source colours already arrive in the canvas's own space; only the added light converts.
+	vec3 tint = fog_color.rgb * fog * (1.0 - vignette) + vignette_color.rgb * vignette;
+	float cover = 1.0 - (1.0 - fog) * (1.0 - vignette);
+	COLOR = vec4(tint + linear_to_canvas(add), cover);
 }

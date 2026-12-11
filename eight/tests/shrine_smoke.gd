@@ -1,7 +1,7 @@
 extends SceneTree
 ## One sin's map through the real director: difficulty scaling, five shrines on a pentagram
-## with two guards, the countdown, healing, the sin boss, the exit portal, and post-boss
-## scaling. Native Godot only.
+## with two guards, the countdown, healing, the sin boss, and immediate win on boss death.
+## Native Godot only.
 
 var failures: int = 0
 
@@ -169,48 +169,15 @@ func _run() -> void:
 	await _ticks(30)
 	_check(run.shrine_time_left == countdown, "The countdown must stop once every shrine is broken.")
 
-	# The sin's death opens a portal near it; the map is won but the run continues and scales.
+	# The sin's death wins the map at once with no portal or boss drops.
+	var kills_before: int = run.kills
+	var feathers_before: int = run.feathers_earned
 	boss.position = Vector2(850, 800)
 	boss.take_hit(boss.max_health)
 	await _ticks(2)
-	var portal: ExitPortal = run.exit_portal
-	_check(run.sin_boss_defeated and portal != null and portal.position.distance_to(Vector2(850, 800)) < 100.0, "The slain sin must open a portal nearby.")
-	_check(not run.ended and run.spawn_sin_boss() == null, "Winning must not end the run or summon again.")
-	for at: Vector2 in [Vector2(-600, -400), Vector2(9000, 9000), Vector2.ZERO]:
-		var safe: Vector2 = run._portal_position(at)
-		_check(Run.ARENA_RECT.grow(-ExitPortal.RADIUS).has_point(safe) and not run._blocked_rect(safe.x, safe.y, ExitPortal.RADIUS), "Portal must clear arena and obstacles.")
-	run.spawning_enabled = true
-	var difficulty: float = run.difficulty()
-	await _ticks(90)
-	_check(run.enemy_count > 0 and run.difficulty() > difficulty, "After the sin falls, the horde must keep spawning and scaling.")
-	var level: int = run.level
-	run.add_xp(run.xp_needed())
-	await _ticks(1)
-	_check(run.level == level + 1 and paused, "The angel must keep leveling after the sin falls.")
-	while run.pending_level_ups > 0:
-		run.choose_upgrade(0)
-	run.spawning_enabled = false
-	# The sin's loot lies at the portal; a level-up from it would pause the hold below.
-	for pickup: Node in run.pickups.get_children():
-		pickup.free()
-
-	# Leaving: holding E before arriving cannot confirm; a fresh nearby hold of 1 s does.
-	Input.action_press(&"enter_portal")
-	await _ticks(2)
-	player.position = portal.position
-	await _ticks(70)
-	_check(not run.ended, "Arriving with E held must not leave.")
-	Input.action_release(&"enter_portal")
-	await _ticks(2)
-	Input.action_press(&"enter_portal")
-	await _ticks(15)
-	Input.action_release(&"enter_portal")
-	await _ticks(2)
-	_check(portal.hold_left == 0.0 and not run.ended, "Releasing early must cancel leaving.")
-	Input.action_press(&"enter_portal")
-	await _ticks(70)
-	Input.action_release(&"enter_portal")
-	_check(run.ended and run.victory, "Leaving through the portal must win the map.")
+	_check(run.sin_boss_defeated and run.exit_portal == null and run.pickups.get_child_count() == 0, "The slain sin must end without a portal or boss drops.")
+	_check(run.ended and run.victory and run.spawn_sin_boss() == null, "Slaying the sin must win the map at once and never summon again.")
+	_check(run.kills == kills_before + 1 and run.feathers_earned == feathers_before + Run.FEATHERS_PER_SIN, "Slaying the sin must award its kill and feathers.")
 	await _ticks(roundi(Run.ASCENT_TIME * 60.0) + 10)
 	_check(run.hud.end_label.text.begins_with("THE REALM OF PRIDE IS SAVED"), "The ascension must end on the saved realm (got %s)." % run.hud.end_label.text)
 	paused = false
@@ -229,5 +196,5 @@ func _run() -> void:
 	late.queue_free()
 	await _ticks(15)
 	if failures == 0:
-		print("Shrine smoke passed: difficulty scaling, pentagram shrines with leashed guards, player-only shrine blows, countdown, healing, sin summoned once, portal win, post-boss scaling and leveling, countdown death.")
+		print("Shrine smoke passed: difficulty scaling, pentagram shrines with leashed guards, player-only shrine blows, countdown, healing, sin summoned once, immediate boss-death win, countdown death.")
 	quit(1 if failures > 0 else 0)

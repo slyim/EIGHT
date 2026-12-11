@@ -4,7 +4,7 @@ extends AnimatedSprite2D
 
 const RADIUS: float = 9.0
 const LIFETIME: float = 5.0
-const FRAMES: SpriteFrames = preload("res://assets/art/placeholder/placeholder_projectile_fire.aseprite")
+const FRAMES: SpriteFrames = preload("res://assets/art/traced/projectile_fire.tres")
 
 ## PLACEHOLDER damage; every boss projectile hits for the same amount unless a
 ## spawner overrides it per instance.

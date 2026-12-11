@@ -6,7 +6,7 @@ extends Enemy
 ## pillars (from_air), and its contact hurts from the air too. Its generated winged-eye
 ## art and boss-projectile frames are placeholders; enemy shots share the red emission material.
 
-const FLYER_FRAMES: SpriteFrames = preload("res://assets/art/placeholder/placeholder_enemy_flying_eye.aseprite")
+const FLYER_FRAMES: SpriteFrames = preload("res://assets/art/traced/enemy_flying_eye.tres")
 
 ## Seconds the aiming tell shows before the shot leaves.
 const WINDUP_TIME: float = 0.5
@@ -52,7 +52,9 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if health <= 0 or not is_instance_valid(target):
 		return
-	_tick_flash(delta)
+	_step_shared(delta)
+	if hit_flash > 0.0:
+		_tick_flash(delta)
 	bob_time += delta
 	var to_target: Vector2 = target.global_position - global_position
 	var distance: float = to_target.length()
@@ -80,9 +82,15 @@ func _physics_process(delta: float) -> void:
 			velocity = -toward * speed
 		else:
 			velocity = Vector2.ZERO
+		if speed > 0.0 and (separation.x != 0.0 or separation.y != 0.0):
+			velocity += _clamped_separation()
 	velocity += knockback
-	knockback = knockback.move_toward(Vector2.ZERO, 1400.0 * delta)
-	move_and_slide()
+	if knockback.x != 0.0 or knockback.y != 0.0:
+		knockback = knockback.move_toward(Vector2.ZERO, 1400.0 * delta)
+	if collision_mask == 0:
+		position += velocity * delta
+	else:
+		move_and_slide()
 	_face(to_target.x)
 	_hover()
 	if windup_left > 0.0:

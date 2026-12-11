@@ -21,6 +21,18 @@ func _run() -> void:
 	# Darkness: the Lighting group multiplies the finished world, above everything on layer 0.
 	var lighting: CanvasGroup = run.get_node("Lighting")
 	check((lighting.material as ShaderMaterial).shader.code.contains("blend_mul"), "Lighting must multiply the world")
+	# The angel always stands in its own lights. Its glowing body at the brightest the darkness
+	# pass allows must stay under the bloom threshold, or the bloom smears the whole sprite.
+	var code: String = (lighting.material as ShaderMaterial).shader.code
+	var ambient: RegExMatch = RegEx.create_from_string("uniform vec4 ambient[^=]*= *vec4\\(([0-9.]+), *([0-9.]+), *([0-9.]+)").search(code)
+	var max_light: RegExMatch = RegEx.create_from_string("uniform float max_light[^=]*= *([0-9.]+)").search(code)
+	var body: ShaderMaterial = preload("res://shaders/player_light.tres")
+	var mint: Color = (body.get_shader_parameter(&"glow") as Color).srgb_to_linear()
+	var cold: Color = Color(float(ambient.get_string(1)), float(ambient.get_string(2)), float(ambient.get_string(3))).srgb_to_linear()
+	var gain: float = float(max_light.get_string(1))
+	var energy: float = body.get_shader_parameter(&"energy")
+	var body_peak: float = maxf(mint.r * (cold.r + gain), maxf(mint.g * (cold.g + gain), mint.b * (cold.b + gain))) * energy
+	check(body_peak < env.glow_hdr_threshold, "The lit angel body (%.2f) must stay under the glow threshold (%.2f)" % [body_peak, env.glow_hdr_threshold])
 	check(lighting.z_index > run.get_node("Murk").z_index and run.get_node("Murk").z_index > 0, "Murk then Lighting must draw above the world")
 	# Only the angel's Lamp casts shadows: it lights AngelLight alone, and obstacles occlude it.
 	var lamp: PointLight2D = run.player.get_node("Lamp")
@@ -118,7 +130,7 @@ func check_key_frames(sprite: AnimatedSprite2D, frames: SpriteFrames) -> void:
 	var key: Color = (sprite.material as ShaderMaterial).get_shader_parameter(&"key")
 	for animation: StringName in frames.get_animation_names():
 		for index: int in frames.get_frame_count(animation):
-			var pixels: Image = frames.get_frame_texture(animation, index).get_image()
+			var pixels: Image = _frame_pixels(frames.get_frame_texture(animation, index))
 			var found: bool = false
 			for y: int in pixels.get_height():
 				for x: int in pixels.get_width():
@@ -127,3 +139,14 @@ func check_key_frames(sprite: AnimatedSprite2D, frames: SpriteFrames) -> void:
 					if pixel.a > 0.5 and Vector3(pixel.r - key.r, pixel.g - key.g, pixel.b - key.b).length() < 0.01:
 						found = true
 			check(found, "%s %s frame %d needs a glow-key pixel" % [frames.resource_path, animation, index])
+
+
+## A frame's pixels at the resolution its sheet stores them (traced sheets hold 4 texels per
+## source pixel behind a size_override, which AtlasTexture.get_image() does not account for).
+func _frame_pixels(frame: Texture2D) -> Image:
+	var cell: AtlasTexture = frame as AtlasTexture
+	if cell == null or not cell.atlas is PortableCompressedTexture2D:
+		return frame.get_image()
+	var sheet: Image = cell.atlas.get_image()
+	var texels: float = sheet.get_width() / (cell.atlas as PortableCompressedTexture2D).size_override.x
+	return sheet.get_region(Rect2i(cell.region.position * texels, cell.region.size * texels))

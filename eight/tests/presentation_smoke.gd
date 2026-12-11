@@ -57,17 +57,17 @@ func _run() -> void:
 	TranslationServer.set_locale("en")
 
 	# The spear is the same mint-white as the bow in every frame; no detached coloured glints.
-	var spear: SpriteFrames = preload("res://assets/art/placeholder/placeholder_spear_light.aseprite")
+	var spear: SpriteFrames = preload("res://assets/art/traced/spear_light.tres")
 	_check(spear.has_animation(&"idle") and spear.get_frame_count(&"idle") == 4, "The spear must keep its four-frame idle tag.")
 	var white: Color = Color("caebe0")
 	for index: int in range(spear.get_frame_count(&"idle")):
-		var image: Image = spear.get_frame_texture(&"idle", index).get_image()
-		_check(image.get_size() == Vector2i(48, 16), "The spear canvas must stay 48x16.")
+		var image: Image = _frame_pixels(spear.get_frame_texture(&"idle", index))
+		_check(spear.get_frame_texture(&"idle", index).get_size() == Vector2(48, 16), "The spear canvas must stay 48x16.")
 		for y: int in range(image.get_height()):
 			for x: int in range(image.get_width()):
 				var pixel: Color = image.get_pixel(x, y)
 				if pixel.a > 0.5:
-					_check(pixel.is_equal_approx(white), "Every visible spear pixel must be mint-white, got %s." % pixel)
+					_check(Color(pixel, 1.0).is_equal_approx(white), "Every visible spear pixel must be mint-white, got %s." % pixel)
 
 	# The flyer has its own four-frame, 32x32 eye-creature art using only the project's palette.
 	_check(FlyingEnemy.FLYER_FRAMES.get_frame_count(&"walk") == 4, "The flying eye must keep four walk frames.")
@@ -75,8 +75,8 @@ func _run() -> void:
 	var previous: Image = null
 	var frame_size: Vector2i = Vector2i(32, 32)
 	for index: int in range(FlyingEnemy.FLYER_FRAMES.get_frame_count(&"walk")):
-		var image: Image = FlyingEnemy.FLYER_FRAMES.get_frame_texture(&"walk", index).get_image()
-		_check(image.get_size() == frame_size, "The flying-eye canvas must stay 32x32.")
+		var image: Image = _frame_pixels(FlyingEnemy.FLYER_FRAMES.get_frame_texture(&"walk", index))
+		_check(Vector2i(FlyingEnemy.FLYER_FRAMES.get_frame_texture(&"walk", index).get_size()) == frame_size, "The flying-eye canvas must stay 32x32.")
 		if previous != null:
 			_check(image.get_data() != previous.get_data(), "The flying-eye wings must animate between frames.")
 		previous = image
@@ -207,3 +207,14 @@ func _run() -> void:
 	if failures == 0:
 		print("Presentation smoke passed: white spear, four-frame eye flyer, glass portraits at three hub scales, hover/focus previews, Turkish About and boss arrival cards.")
 	quit(failures)
+
+
+## A frame's pixels at the resolution its sheet stores them (traced sheets hold 4 texels per
+## source pixel behind a size_override, which AtlasTexture.get_image() does not account for).
+func _frame_pixels(frame: Texture2D) -> Image:
+	var cell: AtlasTexture = frame as AtlasTexture
+	if cell == null or not cell.atlas is PortableCompressedTexture2D:
+		return frame.get_image()
+	var sheet: Image = cell.atlas.get_image()
+	var texels: float = sheet.get_width() / (cell.atlas as PortableCompressedTexture2D).size_override.x
+	return sheet.get_region(Rect2i(cell.region.position * texels, cell.region.size * texels))

@@ -22,16 +22,16 @@
 
 [sub_resource type="Environment" id="Environment_glow"]
 resource_local_to_scene = true
-resource_name = "PLACEHOLDER-tunable tight canvas glow"
+resource_name = "PLACEHOLDER-tunable canvas glow: soft halos on light sources only"
 background_mode = 3
 background_canvas_max_layer = 0
 glow_enabled = true
-glow_levels/1 = 0.7
-glow_levels/2 = 0.22
-glow_levels/3 = 0.1
-glow_levels/4 = 0.0
+glow_levels/1 = 0.3
+glow_levels/2 = 0.1
+glow_levels/3 = 0.45
+glow_levels/4 = 0.3
 glow_levels/5 = 0.0
-glow_intensity = 0.28
+glow_intensity = 0.35
 glow_bloom = 0.0
 glow_blend_mode = 0
 glow_hdr_threshold = 1.15
@@ -43,7 +43,7 @@ shader = ExtResource("6_atmosphere")
 
 [sub_resource type="ShaderMaterial" id="Material_lighting"]
 resource_local_to_scene = true
-resource_name = "PLACEHOLDER-tunable darkness and light bands"
+resource_name = "PLACEHOLDER-tunable cold darkness and warm light"
 shader = ExtResource("7_lighting")
 
 [sub_resource type="ShaderMaterial" id="Material_lava"]
@@ -80,13 +80,11 @@ content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
-fill_top = Color(0.02745, 0.003922, 0.03529, 0.92)
-fill_bottom = Color(0.07843, 0.03137, 0.102, 0.92)
-rim = Color(0.7176, 0.5137, 0.4196, 0.7)
-trim = Color(0, 0, 0, 0)
-stud = Color(0, 0, 0, 0)
-chamfer = 6.0
-rim_width = 1.5
+fill_top = Color(0.0275, 0.0157, 0.0235, 0.92)
+fill_bottom = Color(0.0471, 0.0275, 0.0392, 0.92)
+rim = Color(0.953, 0.933, 0.941, 0.4)
+chamfer = 4.0
+rim_width = 1.0
 shadow_color = Color(0, 0, 0, 0.45)
 shadow_offset = Vector2(0, 2)
 
@@ -99,13 +97,11 @@ content_margin_left = 10.0
 content_margin_top = 8.0
 content_margin_right = 10.0
 content_margin_bottom = 8.0
-fill_top = Color(0.1176, 0.09412, 0.1804, 0.84)
-fill_bottom = Color(0.02745, 0.003922, 0.03529, 0.88)
-rim = Color(0.7176, 0.5137, 0.4196, 0.75)
-trim = Color(0.8627, 0.8039, 0.5765, 0.18)
-stud = Color(0.8627, 0.8039, 0.5765, 0.85)
-chamfer = 10.0
-rim_width = 1.5
+fill_top = Color(0.0549, 0.0314, 0.0471, 0.84)
+fill_bottom = Color(0.0275, 0.0118, 0.0235, 0.88)
+rim = Color(0.953, 0.933, 0.941, 0.3)
+chamfer = 6.0
+rim_width = 1.0
 shadow_color = Color(0, 0, 0, 0.5)
 shadow_offset = Vector2(0, 4)
 
@@ -115,12 +111,10 @@ content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
-fill_top = Color(0.4471, 0.6039, 0.6314, 1)
-fill_bottom = Color(0.1843, 0.2902, 0.3529, 1)
+fill_top = Color(0.953, 0.933, 0.941, 0.24)
+fill_bottom = Color(0.953, 0.933, 0.941, 0.07)
 rim = Color(0, 0, 0, 0)
-trim = Color(0, 0, 0, 0)
-stud = Color(0, 0, 0, 0)
-chamfer = 4.0
+chamfer = 3.0
 inset = 2.5
 rim_width = 1.5
 shadow_color = Color(0, 0, 0, 0)
@@ -343,7 +337,7 @@ offset_right = -16.0
 offset_bottom = 372.0
 grow_horizontal = 0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.8627, 0.8039, 0.5765, 1)
+theme_override_colors/font_color = Color(0.863, 0.835, 0.855, 1)
 theme_override_font_sizes/font_size = 14
 text = "ITEMS (0)"
 horizontal_alignment = 2
@@ -381,7 +375,7 @@ theme_override_constants/separation = 2
 [node name="BossName" type="Label" parent="HUD/Hud/BossPanel"]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
-theme_override_colors/font_color = Color(0.902, 0.886, 0.6196, 1)
+theme_override_colors/font_color = Color(0.965, 0.949, 0.957, 1)
 theme_override_font_sizes/font_size = 20
 text = "BOSS"
 horizontal_alignment = 1
@@ -470,7 +464,7 @@ offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.7176, 0.8353, 0.8196, 1)
+theme_override_colors/font_color = Color(0.7098, 0.6745, 0.698, 1)
 theme_override_font_sizes/font_size = 15
 text = "WASD / Arrows move   |   Mouse aim   |   Hold LMB / J attack   |   Q / wheel weapon   |   Hold Space fly   |   Shift / RMB dash   |   Esc pause   |   F3 stats   |   R restart   |   Hold E exit   |   F1 hide"
 horizontal_alignment = 1
@@ -498,14 +492,14 @@ theme_override_constants/separation = 10
 [node name="Heading" type="Label" parent="HUD/Hud/LevelUp/Box"]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
-theme_override_colors/font_color = Color(0.902, 0.886, 0.6196, 1)
+theme_override_colors/font_color = Color(0.965, 0.949, 0.957, 1)
 theme_override_font_sizes/font_size = 24
 text = "LEVEL UP - CHOOSE ONE"
 horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="HUD/Hud/LevelUp/Box"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.7255, 0.7412, 1)
+theme_override_colors/font_color = Color(0.6039, 0.5608, 0.5922, 1)
 theme_override_font_sizes/font_size = 14
 text = "Click a choice or press 1-3"
 horizontal_alignment = 1
@@ -597,7 +591,7 @@ offset_bottom = 60.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.902, 0.886, 0.6196, 1)
+theme_override_colors/font_color = Color(0.965, 0.949, 0.957, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 34
@@ -635,7 +629,7 @@ horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="HUD/Hud/PauseMenu/Box"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.7255, 0.7412, 1)
+theme_override_colors/font_color = Color(0.6039, 0.5608, 0.5922, 1)
 theme_override_font_sizes/font_size = 14
 text = "Esc to resume"
 horizontal_alignment = 1
@@ -765,7 +759,7 @@ horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="HUD/Hud/Evolution/Box"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.7255, 0.7412, 1)
+theme_override_colors/font_color = Color(0.6039, 0.5608, 0.5922, 1)
 theme_override_font_sizes/font_size = 14
 text = "Choose a path for this run: click or press 1 - 2"
 horizontal_alignment = 1

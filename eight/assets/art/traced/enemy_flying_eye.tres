@@ -1,0 +1,43 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/traced/enemy_flying_eye.res" id="1_flthr"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5qaxy"]
+atlas = ExtResource("1_flthr")
+region = Rect2(1, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_u1bxh"]
+atlas = ExtResource("1_flthr")
+region = Rect2(35, 1, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_iertn"]
+atlas = ExtResource("1_flthr")
+region = Rect2(1, 35, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cvpdh"]
+atlas = ExtResource("1_flthr")
+region = Rect2(35, 1, 32, 32)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5qaxy")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_u1bxh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_iertn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cvpdh")
+}],
+"loop": 1,
+"name": &"walk",
+"speed": 13.0
+}]

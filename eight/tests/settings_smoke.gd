@@ -58,10 +58,10 @@ func _effects(run: Run) -> Array[bool]:
 	var environment: Environment = (run.get_node(^"WorldEnvironment") as WorldEnvironment).environment
 	var lamp: PointLight2D = run.player.get_node(^"Lamp") as PointLight2D
 	return [
-		environment.glow_enabled and float(run.veil.get_shader_parameter(&"bloom_strength")) > 0.0,
+		environment.glow_enabled,
 		lamp.shadow_enabled,
 		lamp.shadow_filter != PointLight2D.SHADOW_FILTER_NONE,
-		environment.get_glow_level(2) > 0.0 and float(run.veil.get_shader_parameter(&"bloom_spread")) > 2.0,
+		environment.get_glow_level(2) > 0.0,
 		float(run.veil.get_shader_parameter(&"haze_strength")) > 0.0,
 		float((run.lava.material as ShaderMaterial).get_shader_parameter(&"shimmer")) > 0.0,
 		float(Enemy.EYE_MATERIAL.get_shader_parameter(&"pulse")) > 0.0,
@@ -83,6 +83,7 @@ func _run() -> void:
 	_check(settings.quality == Settings.Quality.HIGH and settings.vsync and settings.fps_cap == 3 and not settings.fullscreen, "Missing settings must be the defaults.")
 	_check(settings.damage_numbers and settings.shake == 2 and is_equal_approx(Settings.SHAKE_SCALES[settings.shake], 1.0) and settings.hit_stop, "Missing gameplay-feel settings must default to on / 100%.")
 	_check(settings.language == "en", "Missing language setting must default to English.")
+	_check(settings.auto_attack, "Missing auto-attack setting must default to on.")
 	_check(settings.attack_key == KEY_J and settings.dash_key == KEY_K, "Missing control settings must default to J and K.")
 	var file: ConfigFile = ConfigFile.new()
 	file.set_value("graphics", "quality", 9)
@@ -92,6 +93,7 @@ func _run() -> void:
 	file.set_value("gameplay", "damage_numbers", "yes")
 	file.set_value("gameplay", "shake", 7)
 	file.set_value("gameplay", "hit_stop", 1)
+	file.set_value("gameplay", "auto_attack", "off")
 	file.set_value("general", "language", "fr")
 	file.set_value("controls", "attack_key", "J")
 	file.set_value("controls", "dash_key", -1)
@@ -100,6 +102,7 @@ func _run() -> void:
 	_check(settings.quality == Settings.Quality.HIGH and settings.vsync and settings.fps_cap == 3 and not settings.fullscreen, "Damaged settings must fall back to the defaults.")
 	_check(settings.damage_numbers and settings.shake == 2 and settings.hit_stop, "Damaged gameplay-feel settings must fall back to defaults.")
 	_check(settings.language == "en", "Unknown language must fall back to English.")
+	_check(settings.auto_attack, "A damaged auto-attack setting must fall back to on.")
 	_check(settings.attack_key == KEY_J and settings.dash_key == KEY_K, "Damaged control settings must fall back to J and K.")
 	settings.quality = Settings.Quality.LOW
 	settings.vsync = false
@@ -107,12 +110,14 @@ func _run() -> void:
 	settings.damage_numbers = false
 	settings.shake = 1
 	settings.hit_stop = false
+	settings.auto_attack = false
 	settings.language = "tr"
 	_check(settings.save() == OK, "Settings must save.")
 	var reloaded: Settings = Settings.load_saved()
 	_check(reloaded.quality == Settings.Quality.LOW and not reloaded.vsync and reloaded.fps_cap == 1, "Settings must load back.")
 	_check(not reloaded.damage_numbers and reloaded.shake == 1 and not reloaded.hit_stop, "Gameplay-feel settings must load back.")
 	_check(reloaded.language == "tr", "Saved language must load back.")
+	_check(not reloaded.auto_attack, "Auto-attack off must load back.")
 	_check(reloaded.attack_key == KEY_J and reloaded.dash_key == KEY_K, "Control defaults must survive a settings round trip.")
 	settings.language = "en"
 	settings.save()
@@ -207,6 +212,13 @@ func _run() -> void:
 	panel.hit_stop.button_pressed = false
 	await _ticks(1)
 	_check(not run.player.hit_stop_enabled and not Settings.load_saved().hit_stop, "Disabling hit-stop must save and apply live.")
+	_check(not panel.auto_attack.button_pressed and not run.player.auto_attack, "The panel and the run must show the saved auto-attack (off).")
+	panel.auto_attack.button_pressed = true
+	await _ticks(1)
+	_check(run.player.auto_attack and Settings.load_saved().auto_attack, "Enabling auto-attack must save and apply live.")
+	panel.auto_attack.button_pressed = false
+	await _ticks(1)
+	_check(not run.player.auto_attack and not Settings.load_saved().auto_attack, "Disabling auto-attack must save and apply live.")
 	# Live language switch from pause settings: menu, gameplay, and lore catalogs all respond.
 	panel.language.select(1)
 	panel.language.item_selected.emit(1)
@@ -214,6 +226,7 @@ func _run() -> void:
 	_check(TranslationServer.get_locale() == "tr" and Settings.load_saved().language == "tr", "Selecting Turkish from pause must save and apply live.")
 	_check(panel.quality_label.text == "KALİTE  YÜKSEK" and panel.language.get_item_text(1) == "DİL  Türkçe", "Settings panel must live-translate to Turkish (got %s / %s)." % [panel.quality_label.text, panel.language.get_item_text(1)])
 	_check(panel.shake.get_item_text(2) == "EKRAN SARSINTISI %100" and panel.fps_cap.get_item_text(3) == "KARE SINIRI  SINIRSIZ", "Settings option lists must live-translate to Turkish.")
+	_check(panel.auto_attack.atr(panel.auto_attack.text) == "OTOMATİK SALDIRI", "The auto-attack toggle must translate live.")
 	_check(panel.attack_key.text == "SALDIRI TUŞU  J" and panel.dash_key.text == "ATILMA TUŞU  L", "Control buttons must live-translate to Turkish (got %s / %s)." % [panel.attack_key.text, panel.dash_key.text])
 	var tr_panel_rect: Rect2 = (panel.get_node(^"Panel") as Control).get_rect()
 	var tr_close_rect: Rect2 = (panel.get_node(^"Panel/Box/Close") as Control).get_global_rect()

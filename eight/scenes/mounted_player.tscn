@@ -1,11 +1,12 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/mounted_player.gd" id="1_player"]
-[ext_resource type="SpriteFrames" path="res://assets/art/placeholder/placeholder_player.aseprite" id="2_frames"]
-[ext_resource type="SpriteFrames" path="res://assets/art/placeholder/placeholder_spear_light.aseprite" id="3_spear"]
+[ext_resource type="SpriteFrames" path="res://assets/art/traced/player.tres" id="2_frames"]
+[ext_resource type="SpriteFrames" path="res://assets/art/traced/spear_light.tres" id="3_spear"]
 
 [ext_resource type="Material" path="res://shaders/player_light.tres" id="4_light"]
 [ext_resource type="Material" path="res://shaders/weapon_light.tres" id="5_light"]
+[ext_resource type="Script" path="res://scripts/squash.gd" id="squash_fx"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_mount"]
 radius = 22.0
@@ -126,3 +127,6 @@ limit_left = -960
 limit_top = -600
 limit_right = 960
 limit_bottom = 600
+
+[node name="Squash" type="Node" parent="Sprite"]
+script = ExtResource("squash_fx")

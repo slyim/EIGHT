@@ -1,0 +1,51 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/traced/vfx_slash.res" id="1_ruhqj"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_80swi"]
+atlas = ExtResource("1_ruhqj")
+region = Rect2(1, 1, 128, 128)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tyk0p"]
+atlas = ExtResource("1_ruhqj")
+region = Rect2(131, 1, 128, 128)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0jso3"]
+atlas = ExtResource("1_ruhqj")
+region = Rect2(261, 1, 128, 128)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yh0i4"]
+atlas = ExtResource("1_ruhqj")
+region = Rect2(1, 131, 128, 128)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nhjwm"]
+atlas = ExtResource("1_ruhqj")
+region = Rect2(131, 131, 128, 128)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_80swi")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tyk0p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0jso3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yh0i4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nhjwm")
+}],
+"loop": 0,
+"name": &"slash",
+"speed": 20.0
+}]
